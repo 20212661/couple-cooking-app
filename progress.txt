@@ -1,0 +1,58 @@
+## Codebase Patterns
+- Backend uses ESLint v10 flat config (eslint.config.js), not .eslintrc
+- ESLint rule: allow unused vars with `_` prefix (argsIgnorePattern: '^_')
+- Express v5 is used (not v4) - error handler signature same but some API differences
+- Use `tsx` for dev runtime, `tsc` for type checking
+- Frontend ESLint config uses .mjs extension (not .js) because package.json cannot have `type: module`
+- uni-app uses `createSSRApp` not `createApp` in main.ts
+- uni-app build output: `dist/build/mp-weixin/`
+- Do NOT add `type: module` to frontend/package.json - breaks @dcloudio/vite-plugin-uni
+
+---
+
+## [2026-04-30] - US-001
+- Implemented backend project initialization with Express + TypeScript
+- Files created:
+  - backend/package.json - project config with dev/build/typecheck/lint scripts
+  - backend/tsconfig.json - TypeScript config targeting ES2020
+  - backend/eslint.config.js - ESLint v10 flat config
+  - backend/src/app.ts - Express app with CORS, JSON parsing, error handler
+  - backend/src/server.ts - Server entry point listening on port 3000
+  - backend/src/middleware/errorHandler.ts - Global error handler returning 500
+  - backend/src/routes/index.ts - Base API router
+  - backend/src/controllers/index.ts - Placeholder
+  - backend/src/models/index.ts - Placeholder
+  - backend/src/utils/index.ts - Placeholder
+- **Learnings for future iterations:**
+  - ESLint v10 requires flat config (eslint.config.js), not .eslintrc.json
+  - Need `@eslint/js`, `typescript-eslint`, `globals` packages for ESLint v10 flat config
+  - Express error handlers use `_next` prefix for unused param convention
+  - `tsx` handles both running and watching TypeScript files
+---
+
+## [2026-04-30] - US-002
+- Implemented frontend uni-app Vue3 + TypeScript project initialization
+- Files created:
+  - frontend/package.json - project config with uni-app, Vue3, Pinia, TypeScript dependencies
+  - frontend/tsconfig.json - TypeScript config with path aliases (@/*)
+  - frontend/vite.config.ts - Vite config with uni plugin
+  - frontend/eslint.config.mjs - ESLint flat config with Vue + TypeScript support
+  - frontend/src/main.ts - App entry with SSR app creation and Pinia setup
+  - frontend/src/App.vue - Root component with onLaunch lifecycle
+  - frontend/src/pages.json - Page routes with tabBar (菜单、订单、我的)
+  - frontend/src/manifest.json - WeChat miniprogram config with placeholder appid
+  - frontend/src/env.d.ts - Type declarations for .vue files and @dcloudio
+  - frontend/src/pages/index/index.vue - Menu page placeholder
+  - frontend/src/pages/order/index.vue - Order page placeholder
+  - frontend/src/pages/my/index.vue - Profile page placeholder
+  - frontend/src/stores/user.ts - Pinia user store with token/profile/coupleSpaceId
+  - frontend/src/api/index.ts - API module placeholder
+  - frontend/src/utils/index.ts - Utils module placeholder
+- **Learnings for future iterations:**
+  - uni-app does NOT support `type: module` in package.json - breaks vite-plugin-uni
+  - ESLint config must use `.mjs` extension for ESM syntax when package.json has no `type: module`
+  - uni-app requires `createSSRApp` (not `createApp`) for cross-platform compatibility
+  - Pinia is initialized in main.ts via `app.use(pinia)` before returning the app
+  - The `vue-tsc --noEmit` command works for type checking Vue files
+  - uni-app build: `npx uni build -p mp-weixin` outputs to dist/build/mp-weixin/
+---

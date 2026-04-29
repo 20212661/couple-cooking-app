@@ -1,0 +1,400 @@
+{
+  "project": "情侣做饭点餐小程序",
+  "branchName": "ralph/couple-cooking-app",
+  "description": "情侣专属做饭协作小程序。核心流程：选菜 → 下单 → 确认 → 买食材 → 做饭 → 完成。支持本餐角色模式（我点TA做、TA点我做、一起做、自己做自己吃）。",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "后端项目初始化",
+      "description": "初始化 Node.js + Express + TypeScript 后端项目，配置基本目录结构、中间件（cors、json解析、错误处理）和开发脚本。",
+      "acceptanceCriteria": [
+        "backend/ 目录包含 src/routes、src/controllers、src/models、src/middleware、src/utils 子目录",
+        "Express 服务器启动监听 3000 端口",
+        "package.json 包含 dev/build/typecheck/lint 脚本",
+        "配置 CORS 允许小程序请求",
+        "全局错误处理中间件捕获异常返回 500",
+        "Typecheck 通过"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "使用 tsx 做开发时运行，tsc 做类型检查"
+    },
+    {
+      "id": "US-002",
+      "title": "前端项目初始化",
+      "description": "使用 uni-app + Vue3 + TypeScript 初始化小程序前端项目，配置目录结构和基础配置。",
+      "acceptanceCriteria": [
+        "frontend/ 目录为 uni-app Vue3 TypeScript 项目",
+        "包含 src/pages、src/components、src/api、src/stores、src/utils、src/static 目录",
+        "配置 Pinia 状态管理",
+        "pages.json 配置基础 tabBar（首页、订单、我的）",
+        "manifest.json 配置微信小程序 appid 占位",
+        "项目能正常编译运行"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "使用 npx degit dcloudio/uni-preset-vue#vite-ts 初始化或手动创建"
+    },
+    {
+      "id": "US-003",
+      "title": "数据库初始化和全部建表",
+      "description": "使用 better-sqlite3 初始化数据库连接，创建所有业务表并编写 migration 脚本。",
+      "acceptanceCriteria": [
+        "backend/src/db.ts 初始化 SQLite 连接",
+        "backend/src/migrations/ 目录包含建表 SQL：users、couple_spaces、dishes、dish_steps、orders、order_items、shopping_items、order_cooking_steps、role_switch_requests",
+        "users 表: user_id, openid, nickname, avatar_url, created_at",
+        "couple_spaces 表: couple_space_id, user1_id, user2_id, invite_code, status, created_at",
+        "dishes 表: dish_id, couple_space_id, name, description, image_url, category, difficulty, cooking_time, created_by, created_at",
+        "dish_steps 表: step_id, dish_id, step_number, description, image_url, duration_minutes",
+        "orders 表: order_id, couple_space_id, creator_user_id, diner_user_id, cook_user_id, role_mode, status, created_at, updated_at",
+        "order_items 表: item_id, order_id, dish_id, quantity, notes",
+        "shopping_items 表: item_id, order_id, name, checked, created_at",
+        "order_cooking_steps 表: step_id, order_id, dish_id, step_number, description, checked, checked_at",
+        "role_switch_requests 表: request_id, order_id, from_user_id, to_user_id, current_role_mode, requested_role_mode, status(pending/approved/rejected), created_at",
+        "migration 脚本可重复执行不报错（IF NOT EXISTS）",
+        "Typecheck 通过"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "role_mode 枚举: self_order_partner_cook, partner_order_self_cook, together, self_order_self_cook。status 枚举: draft, pending_confirm, waiting_shopping, cooking, completed, cancelled"
+    },
+    {
+      "id": "US-004",
+      "title": "微信登录和用户资料 API",
+      "description": "实现 POST /api/auth/wechat-login 和 GET /api/user/profile 接口。",
+      "acceptanceCriteria": [
+        "POST /api/auth/wechat-login 接收 code，返回 token + 用户信息",
+        "登录逻辑：用 code 换 openid，不存在则创建用户",
+        "GET /api/user/profile 返回当前用户信息（需 token 鉴权）",
+        "JWT token 鉴权中间件 backend/src/middleware/auth.ts",
+        "token 存储在 header Authorization: Bearer xxx",
+        "返回合适的 HTTP 状态码（200/401）",
+        "Typecheck 通过"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "开发阶段可 mock 微信 code2session 接口"
+    },
+    {
+      "id": "US-005",
+      "title": "情侣绑定 API",
+      "description": "实现情侣空间的创建、邀请码绑定、查询当前空间三个接口。",
+      "acceptanceCriteria": [
+        "POST /api/couple/create 创建情侣空间，生成6位邀请码，返回 couple_space_id",
+        "POST /api/couple/bind 通过邀请码绑定另一半",
+        "GET /api/couple/current 返回当前用户所属情侣空间信息（含另一半昵称头像）",
+        "已绑定用户不能重复绑定",
+        "邀请码不能自己绑定自己",
+        "返回合适的错误信息（已绑定/无效邀请码）",
+        "Typecheck 通过"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "菜品列表和详情 API",
+      "description": "实现 GET /api/dishes 和 GET /api/dishes/:id 接口。",
+      "acceptanceCriteria": [
+        "GET /api/dishes 返回当前情侣空间的所有菜品（支持 category 筛选）",
+        "GET /api/dishes/:id 返回菜品详情含烹饪步骤（dish_steps）",
+        "步骤按 step_number 排序",
+        "初始数据：内置 5-10 道示例菜品（含步骤），migration 中插入",
+        "Typecheck 通过"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "示例菜品数据让开发时可以立即测试"
+    },
+    {
+      "id": "US-007",
+      "title": "随机推荐菜品 API",
+      "description": "实现 GET /api/dishes/random 接口，随机返回一道菜品。",
+      "acceptanceCriteria": [
+        "GET /api/dishes/random 随机返回情侣空间内的一道菜品（含步骤）",
+        "支持 ?count=3 参数返回多道（默认1道，最多5道）",
+        "不重复推荐",
+        "Typecheck 通过"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "创建订单和获取当前订单 API",
+      "description": "实现 POST /api/orders 和 GET /api/orders/current 接口。",
+      "acceptanceCriteria": [
+        "POST /api/orders 创建新订单：接收 role_mode 和 diner_user_id/cook_user_id，status 设为 draft",
+        "GET /api/orders/current 返回当前情侣空间最近的未完成订单（含菜品详情）",
+        "同一空间同一时间只能有一个未完成订单",
+        "创建订单时自动根据菜品生成 shopping_items（从 dish 的食材推断，先简单实现）",
+        "Typecheck 通过"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "订单菜品管理 API",
+      "description": "实现 PATCH /api/orders/:id/items 和 GET /api/orders/:id 接口。",
+      "acceptanceCriteria": [
+        "PATCH /api/orders/:id/items 更新订单中的菜品列表（接收 items 数组：[{dish_id, quantity, notes}]）",
+        "只能修改 status=draft 的订单",
+        "更新菜品后同步更新 shopping_items 和 order_cooking_steps",
+        "GET /api/orders/:id 返回完整订单详情（含 items、shopping_items、cooking_steps）",
+        "Typecheck 通过"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "订单生命周期 API（提交/确认/做饭/完成）",
+      "description": "实现订单状态流转的四个接口。",
+      "acceptanceCriteria": [
+        "POST /api/orders/:id/submit 将 draft → pending_confirm",
+        "POST /api/orders/:id/confirm 将 pending_confirm → waiting_shopping（做饭者确认）",
+        "POST /api/orders/:id/start-cooking 将 waiting_shopping → cooking",
+        "POST /api/orders/:id/complete 将 cooking → completed",
+        "每个状态流转校验当前状态合法性，非法流转返回 400",
+        "完成时记录 completed_at",
+        "Typecheck 通过"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "角色切换 API",
+      "description": "实现本餐角色切换的请求/确认/拒绝三个接口。",
+      "acceptanceCriteria": [
+        "POST /api/orders/:id/role-switch/request 发起切换请求，记录到 role_switch_requests 表",
+        "POST /api/orders/:id/role-switch/confirm 确认切换，更新 order 的 role_mode 和 diner/cook",
+        "POST /api/orders/:id/role-switch/reject 拒绝切换",
+        "同一订单同时只能有一个 pending 的切换请求",
+        "Typecheck 通过"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "买菜清单 API",
+      "description": "实现买菜清单的查询、勾选、增删改接口。",
+      "acceptanceCriteria": [
+        "GET /api/orders/:id/shopping-list 返回订单的全部购物项",
+        "PATCH /api/shopping-items/:id/check 勾选/取消勾选购物项",
+        "POST /api/orders/:id/shopping-items 手动添加购物项",
+        "PATCH /api/shopping-items/:id 修改购物项名称",
+        "DELETE /api/shopping-items/:id 删除购物项",
+        "Typecheck 通过"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "做饭步骤 API",
+      "description": "实现做饭步骤的查询和勾选接口。",
+      "acceptanceCriteria": [
+        "GET /api/orders/:id/cooking-steps 返回订单所有菜品的烹饪步骤（按 dish 分组，step_number 排序）",
+        "PATCH /api/cooking-steps/:id/check 勾选步骤完成，记录 checked_at",
+        "当所有步骤完成时自动将订单状态从 cooking → completed（或提示可完成）",
+        "Typecheck 通过"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "前端 - 登录页和鉴权封装",
+      "description": "实现微信登录页面和 API 请求鉴权封装。",
+      "acceptanceCriteria": [
+        "frontend/src/api/request.ts 封装 uni.request，自动携带 token，处理 401 跳转登录",
+        "frontend/src/api/auth.ts 封装登录和获取 profile 接口",
+        "frontend/src/stores/user.ts Pinia store 管理用户状态",
+        "pages/login/index.vue 登录页面（调用微信 login 获取 code → 调用后端接口）",
+        "token 存储到 uni.setStorageSync",
+        "页面跳转逻辑：未登录 → 登录页，已登录但未绑定 → 绑定页，已绑定 → 首页",
+        "Typecheck 通过"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": "开发阶段可用 mock 登录（输入任意 code 返回测试用户）"
+    },
+    {
+      "id": "US-015",
+      "title": "前端 - 情侣绑定页",
+      "description": "实现情侣空间创建和邀请码绑定页面。",
+      "acceptanceCriteria": [
+        "pages/couple/index.vue 绑定页面",
+        "展示两个操作：创建空间（生成邀请码）和输入邀请码绑定",
+        "创建后显示邀请码（大字可复制）",
+        "绑定成功后跳转首页",
+        "已绑定状态显示另一半信息和邀请码",
+        "frontend/src/api/couple.ts 封装相关接口",
+        "Typecheck 通过"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "前端 - 主布局和 TabBar",
+      "description": "实现应用主布局框架和底部 TabBar 导航。",
+      "acceptanceCriteria": [
+        "pages/index/index.vue 首页（菜单页占位）",
+        "pages/order/index.vue 订单页占位",
+        "pages/my/index.vue 我的页占位",
+        "pages.json tabBar 配置三个 tab（首页、订单、我的）",
+        "每个 tab 页面有基础骨架内容",
+        "页面间导航正常工作",
+        "Typecheck 通过"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-017",
+      "title": "前端 - 菜单页和 DishCard 组件",
+      "description": "实现菜品列表页面，包含分类筛选和菜品卡片组件。",
+      "acceptanceCriteria": [
+        "components/DishCard.vue 菜品卡片：显示菜名、图片、难度、烹饪时间",
+        "components/EmptyState.vue 空状态组件",
+        "pages/index/index.vue 菜单列表页：按分类展示菜品，点击进入详情",
+        "frontend/src/api/dish.ts 封装菜品列表和详情接口",
+        "分类筛选 tab（全部/荤菜/素菜/汤/主食 等）",
+        "下拉刷新菜品列表",
+        "Typecheck 通过"
+      ],
+      "priority": 17,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-018",
+      "title": "前端 - 菜品详情页",
+      "description": "实现菜品详情页，展示菜品信息和烹饪步骤，支持加入订单。",
+      "acceptanceCriteria": [
+        "pages/dish/detail.vue 菜品详情页",
+        "显示菜品名称、图片、描述、难度、烹饪时间",
+        "显示烹饪步骤列表（step_number + description）",
+        "底部「加入本餐」按钮",
+        "加入时如果有 draft 订单则添加菜品，没有则先创建订单再添加",
+        "Typecheck 通过"
+      ],
+      "priority": 18,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-019",
+      "title": "前端 - 创建订单页和 RoleModeSelector 组件",
+      "description": "实现创建订单页面，包含本餐角色模式选择器。",
+      "acceptanceCriteria": [
+        "components/RoleModeSelector.vue 角色模式选择器：四个选项卡片（我点TA做、TA点我做、一起做、自己做自己吃）",
+        "pages/order/create.vue 创建订单页：选角色模式 → 选菜品 → 确认创建",
+        "选择角色模式后自动设置 diner_user_id 和 cook_user_id",
+        "已选菜品列表可增减数量、删除",
+        "提交后跳转到订单详情页",
+        "frontend/src/api/order.ts 封装订单相关接口",
+        "Typecheck 通过"
+      ],
+      "priority": 19,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-020",
+      "title": "前端 - 订单详情页和 OrderStatusBar 组件",
+      "description": "实现订单详情页面，展示订单状态、菜品列表和状态流转。",
+      "acceptanceCriteria": [
+        "components/OrderStatusBar.vue 状态条组件：展示 draft→pending_confirm→waiting_shopping→cooking→completed 流程",
+        "components/RoleStatusCard.vue 角色状态卡片：显示当前谁点餐谁做饭",
+        "pages/order/detail.vue 订单详情页",
+        "根据订单状态显示对应操作按钮（提交/确认/开始做饭/完成）",
+        "根据 role_mode 显示操作权限（点餐者能提交，做饭者能确认和做饭）",
+        "Typecheck 通过"
+      ],
+      "priority": 20,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-021",
+      "title": "前端 - 买菜清单页",
+      "description": "实现买菜清单页面，展示和勾选购物项。",
+      "acceptanceCriteria": [
+        "pages/order/shopping.vue 买菜清单页",
+        "components/ShoppingItem.vue 购物项组件：显示名称、勾选框",
+        "支持勾选/取消勾选购物项",
+        "支持手动添加新购物项",
+        "支持删除和编辑购物项",
+        "显示进度（已买/总共）",
+        "frontend/src/api/shopping.ts 封装购物清单接口",
+        "Typecheck 通过"
+      ],
+      "priority": 21,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-022",
+      "title": "前端 - 做饭步骤页",
+      "description": "实现做饭步骤页面，展示烹饪流程并支持逐步勾选。",
+      "acceptanceCriteria": [
+        "pages/order/cooking.vue 做饭步骤页",
+        "components/CookingStepItem.vue 步骤项组件：显示步骤号、描述、勾选状态",
+        "按菜品分组显示步骤",
+        "逐步勾选完成步骤",
+        "全部完成时显示完成提示",
+        "frontend/src/api/cooking.ts 封装烹饪步骤接口",
+        "Typecheck 通过"
+      ],
+      "priority": 22,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-023",
+      "title": "前端 - 角色切换 UI",
+      "description": "在订单详情页中集成角色切换功能。",
+      "acceptanceCriteria": [
+        "订单详情页增加「切换角色」按钮（仅在 cooking 之前显示）",
+        "点击弹出 RoleModeSelector 重新选择模式",
+        "发起切换后显示等待对方确认的提示",
+        "对方收到切换请求后显示确认/拒绝按钮",
+        "确认后刷新订单角色信息",
+        "Typecheck 通过"
+      ],
+      "priority": 23,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-024",
+      "title": "前端 - 我的页面和订单历史",
+      "description": "实现我的页面，展示用户信息和历史订单。",
+      "acceptanceCriteria": [
+        "pages/my/index.vue 显示用户头像、昵称、情侣空间信息",
+        "历史订单列表（已完成的订单）",
+        "随机推荐入口：点击随机推荐一道菜",
+        "显示退出登录按钮",
+        "Typecheck 通过"
+      ],
+      "priority": 24,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
