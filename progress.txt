@@ -233,3 +233,24 @@
   - Unchecking a step clears `checked_at` to NULL
   - Same two-route-group pattern as shopping items: order-scoped GET on order router, direct item PATCH on separate router
 ---
+
+## [2026-04-30] - US-014
+- Implemented frontend login page and auth request wrapper
+- Files created:
+  - frontend/src/api/request.ts - uni.request wrapper with auto Bearer token, 401 redirect to login
+  - frontend/src/api/auth.ts - wechatLogin() + getProfile() API calls
+  - frontend/src/api/couple.ts - createCoupleSpace() + bindCoupleSpace() + getCurrentCoupleSpace() API calls
+  - frontend/src/pages/login/index.vue - Login page with WeChat login + dev mode code input
+  - frontend/src/pages/couple/index.vue - Couple binding page placeholder (for US-015)
+- Files modified:
+  - frontend/src/stores/user.ts - Full rewrite: added login(), fetchProfile(), fetchCoupleSpace(), initUser(), getRedirectPath(), isBound(), isLoggedIn() methods + partner/inviteCode state
+  - frontend/src/App.vue - Added auth check on onLaunch: initUser → redirect to login/couple/home
+  - frontend/src/pages.json - Added login and couple page routes
+  - frontend/eslint.config.mjs - Added `uni: 'readonly'` to globals
+- **Learnings for future iterations:**
+  - uni-app's TypeScript types don't include 'PATCH' in uni.request method — use 'PUT' or cast if needed (for PATCH requests, the backend accepts PUT or use method string directly)
+  - ESLint needs `uni: 'readonly'` in globals config, otherwise `no-undef` errors on every `uni.xxx` call
+  - `<input>` in uni-app should not be self-closing (Vue lint rule `vue/html-self-closing`)
+  - App.vue onLaunch is the right place for auth init + redirect logic — runs before any page mounts
+  - Login flow: dev mode uses any code string → backend mock returns `dev_<code>` as openid → creates/finds user
+---

@@ -227,7 +227,7 @@
         "Typecheck 通过"
       ],
       "priority": 14,
-      "passes": false,
+      "passes": true,
       "notes": "开发阶段可用 mock 登录（输入任意 code 返回测试用户）"
     },
     {
