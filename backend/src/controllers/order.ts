@@ -324,6 +324,131 @@ export function getOrderById(req: Request, res: Response): void {
   });
 }
 
+/**
+ * POST /api/orders/:id/submit
+ * Transition order from draft → pending_confirm.
+ */
+export function submitOrder(req: Request, res: Response): void {
+  transitionOrderStatus(req, res, 'draft', 'pending_confirm');
+}
+
+/**
+ * POST /api/orders/:id/confirm
+ * Transition order from pending_confirm → waiting_shopping.
+ */
+export function confirmOrder(req: Request, res: Response): void {
+  transitionOrderStatus(req, res, 'pending_confirm', 'waiting_shopping');
+}
+
+/**
+ * POST /api/orders/:id/start-cooking
+ * Transition order from waiting_shopping → cooking.
+ */
+export function startCooking(req: Request, res: Response): void {
+  transitionOrderStatus(req, res, 'waiting_shopping', 'cooking');
+}
+
+/**
+ * POST /api/orders/:id/complete
+ * Transition order from cooking → completed, record completed_at.
+ */
+export function completeOrder(req: Request, res: Response): void {
+  const coupleSpaceId = req.coupleSpaceId;
+  if (!coupleSpaceId) {
+    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
+    return;
+  }
+
+  const orderId = Number(req.params.id);
+  if (!orderId || !Number.isInteger(orderId)) {
+    res.status(400).json({ success: false, message: '无效的订单 ID' });
+    return;
+  }
+
+  const db = getDb();
+
+  const order = db.prepare(
+    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
+  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
+
+  if (!order) {
+    res.status(404).json({ success: false, message: '订单不存在' });
+    return;
+  }
+
+  if (order.status !== 'cooking') {
+    res.status(400).json({
+      success: false,
+      message: `当前状态为 ${order.status}，只有 cooking 状态可以完成`,
+    });
+    return;
+  }
+
+  db.prepare(
+    "UPDATE orders SET status = 'completed', completed_at = datetime('now'), updated_at = datetime('now') WHERE order_id = ?"
+  ).run(orderId);
+
+  const updatedOrder = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as OrderRow;
+
+  res.json({
+    success: true,
+    data: buildOrderResponse(db, updatedOrder),
+  });
+}
+
+/**
+ * Generic status transition helper.
+ * Validates current status matches `from`, then transitions to `to`.
+ */
+function transitionOrderStatus(
+  req: Request,
+  res: Response,
+  from: string,
+  to: string,
+): void {
+  const coupleSpaceId = req.coupleSpaceId;
+  if (!coupleSpaceId) {
+    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
+    return;
+  }
+
+  const orderId = Number(req.params.id);
+  if (!orderId || !Number.isInteger(orderId)) {
+    res.status(400).json({ success: false, message: '无效的订单 ID' });
+    return;
+  }
+
+  const db = getDb();
+
+  const order = db.prepare(
+    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
+  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
+
+  if (!order) {
+    res.status(404).json({ success: false, message: '订单不存在' });
+    return;
+  }
+
+  if (order.status !== from) {
+    res.status(400).json({
+      success: false,
+      message: `当前状态为 ${order.status}，只有 ${from} 状态可以执行此操作`,
+    });
+    return;
+  }
+
+  db.prepare(
+    "UPDATE orders SET status = ?, updated_at = datetime('now') WHERE order_id = ?"
+  ).run(to, orderId);
+
+  const updatedOrder = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as OrderRow;
+
+  res.json({
+    success: true,
+    data: buildOrderResponse(db, updatedOrder),
+  });
+}
+
 function buildOrderResponse(db: ReturnType<typeof getDb>, order: OrderRow) {
   // Fetch order items with dish info
   const items = db.prepare(
