@@ -1,0 +1,17 @@
+{
+  "name": "情侣做饭",
+  "appid": "__UNI__COUPLE_COOK",
+  "description": "情侣专属做饭协作小程序",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "wx0000000000000000",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true
+    },
+    "usingComponents": true
+  }
+}
