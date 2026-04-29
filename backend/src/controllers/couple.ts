@@ -158,13 +158,14 @@ export function getCurrentCoupleSpace(req: Request, res: Response): void {
   // Determine partner id
   const partnerId = space.user1_id === userId ? space.user2_id : space.user1_id;
 
-  let partner: { nickname: string; avatarUrl: string } | null = null;
+  let partner: { userId: number; nickname: string; avatarUrl: string } | null = null;
   if (partnerId) {
     const partnerUser = db.prepare(
-      'SELECT nickname, avatar_url FROM users WHERE user_id = ?'
-    ).get(partnerId) as UserRow | undefined;
+      'SELECT user_id, nickname, avatar_url FROM users WHERE user_id = ?'
+    ).get(partnerId) as (UserRow & { user_id: number }) | undefined;
     if (partnerUser) {
       partner = {
+        userId: partnerUser.user_id,
         nickname: partnerUser.nickname,
         avatarUrl: partnerUser.avatar_url,
       };

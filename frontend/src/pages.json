@@ -36,6 +36,12 @@
       "style": {
         "navigationBarTitleText": "菜品详情"
       }
+    },
+    {
+      "path": "pages/order/create",
+      "style": {
+        "navigationBarTitleText": "创建订单"
+      }
     }
   ],
   "globalStyle": {

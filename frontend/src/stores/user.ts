@@ -10,6 +10,7 @@ interface UserProfile {
 }
 
 interface PartnerInfo {
+  userId: number
   nickname: string
   avatarUrl: string
 }
@@ -96,6 +97,12 @@ export const useUserStore = defineStore('user', () => {
         coupleSpaceId.value = res.data.coupleSpaceId
         inviteCode.value = res.data.inviteCode ?? ''
         partner.value = res.data.partner
+              ? {
+                  userId: res.data.partner.userId,
+                  nickname: res.data.partner.nickname,
+                  avatarUrl: res.data.partner.avatarUrl,
+                }
+              : null
       } else {
         coupleSpaceId.value = null
         inviteCode.value = ''

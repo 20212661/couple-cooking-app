@@ -6,6 +6,7 @@ interface CoupleSpaceData {
   status?: string
   createdAt?: string
   partner: {
+    userId: number
     nickname: string
     avatarUrl: string
   } | null
