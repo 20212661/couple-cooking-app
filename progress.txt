@@ -291,3 +291,22 @@
   - Menu page FAB button positioned at `bottom: 200rpx` to sit above tabBar
   - Order status bar skeleton shows 4 dots (draft→confirm→shopping→cooking) for US-020 to build upon
 ---
+
+## [2026-04-30] - US-017
+- Implemented menu page with category tabs, dish grid, pull-to-refresh, and DishCard/EmptyState components
+- Files created:
+  - frontend/src/api/dish.ts - Dish API module (getDishes, getDishDetail, getRandomDishes) with TypeScript types
+  - frontend/src/components/DishCard.vue - Dish card component showing name, image/placeholder, difficulty, cooking time
+  - frontend/src/components/EmptyState.vue - Reusable empty state component with icon, text, and action slot
+  - frontend/src/pages/dish/detail.vue - Placeholder for dish detail page (US-018)
+- Files modified:
+  - frontend/src/pages/index/index.vue - Full rewrite: real data fetching, category filtering, pull-to-refresh, loading skeletons
+  - frontend/src/pages.json - Added dish detail page route
+- **Learnings for future iterations:**
+  - Category values in DB: 荤菜, 素菜, 汤, 主食 — tabs use 全部 + these 4
+  - `onShow` from `@dcloudio/uni-app` is the correct lifecycle hook for tab pages (fires each time tab is shown)
+  - `scroll-view` with `refresher-enabled` + `refresher-triggered` is the uni-app way to do pull-to-refresh
+  - DishCard uses gradient placeholder with first character when no imageUrl — reusable pattern for image-less items
+  - ESLint `vue/max-attributes-per-line` warning auto-fixable with `--fix` — no need to manually format
+  - Components dir was empty before US-017; new components go in frontend/src/components/
+---
