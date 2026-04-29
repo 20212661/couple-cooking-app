@@ -55,7 +55,7 @@
         "Typecheck 通过"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": "role_mode 枚举: self_order_partner_cook, partner_order_self_cook, together, self_order_self_cook。status 枚举: draft, pending_confirm, waiting_shopping, cooking, completed, cancelled"
     },
     {

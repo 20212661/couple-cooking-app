@@ -7,6 +7,11 @@
 - uni-app uses `createSSRApp` not `createApp` in main.ts
 - uni-app build output: `dist/build/mp-weixin/`
 - Do NOT add `type: module` to frontend/package.json - breaks @dcloudio/vite-plugin-uni
+- Database: better-sqlite3, connection via `getDb()` singleton in backend/src/db.ts
+- Migration files: numbered SQL files in backend/src/migrations/, run via `runMigrations()` at server start
+- All migration SQL uses `IF NOT EXISTS` for idempotency
+- SQLite CHECK constraints enforce enum values (role_mode, status enums)
+- DB stored at backend/data/app.db, ignored by git
 
 ---
 
@@ -55,4 +60,30 @@
   - Pinia is initialized in main.ts via `app.use(pinia)` before returning the app
   - The `vue-tsc --noEmit` command works for type checking Vue files
   - uni-app build: `npx uni build -p mp-weixin` outputs to dist/build/mp-weixin/
+---
+
+## [2026-04-30] - US-003
+- Implemented database initialization with better-sqlite3 and all 9 business tables
+- Files created:
+  - backend/src/db.ts - SQLite connection with WAL mode, foreign keys ON, auto-create data dir
+  - backend/src/migrations/001_create_users.sql - users table
+  - backend/src/migrations/002_create_couple_spaces.sql - couple_spaces table
+  - backend/src/migrations/003_create_dishes.sql - dishes table
+  - backend/src/migrations/004_create_dish_steps.sql - dish_steps table
+  - backend/src/migrations/005_create_orders.sql - orders table (with CHECK constraints for role_mode/status enums)
+  - backend/src/migrations/006_create_order_items.sql - order_items table
+  - backend/src/migrations/007_create_shopping_items.sql - shopping_items table
+  - backend/src/migrations/008_create_order_cooking_steps.sql - order_cooking_steps table
+  - backend/src/migrations/009_create_role_switch_requests.sql - role_switch_requests table
+  - backend/src/migrations/migrate.ts - Migration runner with _migrations tracking table
+- Files modified:
+  - backend/src/server.ts - Added runMigrations() call before server start
+  - backend/package.json - Added better-sqlite3 + @types/better-sqlite3
+  - .gitignore - Added *.db, *.db-wal, *.db-shm, backend/data/
+- **Learnings for future iterations:**
+  - Migration runner uses _migrations table to track applied migrations; rerunning is idempotent
+  - SQLite CHECK constraints enforce enum values (role_mode, status) at DB level
+  - DB file stored at backend/data/app.db by default, configurable via DB_PATH env var
+  - better-sqlite3 uses `import Database from 'better-sqlite3'` (default export), type is `Database.Database`
+  - Use `db.pragma()` for SQLite pragmas like WAL mode and foreign keys
 ---
