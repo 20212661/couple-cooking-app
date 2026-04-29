@@ -48,6 +48,12 @@
       "style": {
         "navigationBarTitleText": "订单详情"
       }
+    },
+    {
+      "path": "pages/order/shopping",
+      "style": {
+        "navigationBarTitleText": "买菜清单"
+      }
     }
   ],
   "globalStyle": {
