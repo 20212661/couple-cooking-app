@@ -365,3 +365,39 @@
   - `isCook` and `isTogether` control which action buttons appear — `isDiner` not needed for current permissions
   - Quick links to shopping list and cooking steps shown based on order status (waiting_shopping/cooking)
 ---
+
+## [2026-04-30] - US-021
+- Implemented shopping list page with ShoppingItem component, progress bar, and add/edit/delete/check functionality
+- Files created:
+  - frontend/src/api/shopping.ts - Shopping API module (getShoppingList, addShoppingItem, checkShoppingItem, updateShoppingItem, deleteShoppingItem)
+  - frontend/src/components/ShoppingItem.vue - Shopping item component with checkbox, inline edit, delete
+  - frontend/src/pages/order/shopping.vue - Shopping list page with progress bar, item list, add input bar
+- Files modified:
+  - frontend/src/pages.json - Added shopping page route
+  - prd.json - Set US-021 passes: true
+- **Learnings for future iterations:**
+  - ShoppingItem component emits events (toggle/delete/edit) — parent page handles all API calls, component is purely presentational
+  - `<input>` in uni-app should NOT be self-closing — use `<input ... >` not `<input ... />` (vue/html-self-closing rule)
+  - Inline editing uses `<input>` with `:focus="true"` to auto-focus, `@confirm` for done button, `@blur` for cancel
+  - Shopping page receives order ID via query param `?id=xxx` — same pattern as order detail page
+  - Progress bar uses CSS width transition for smooth animation — `transition: width 0.3s`
+  - Fixed bottom bar pattern: `position: fixed; bottom: 0; padding-bottom: calc(16rpx + env(safe-area-inset-bottom))` for safe area
+---
+
+## [2026-04-30] - US-022
+- Implemented cooking steps page with CookingStepItem component, progress bar, dish grouping, and complete order button
+- Files created:
+  - frontend/src/api/cooking.ts - Cooking API module (getCookingSteps, checkCookingStep) with TypeScript types
+  - frontend/src/components/CookingStepItem.vue - Step item component with step number circle, description, completion time, check toggle
+  - frontend/src/pages/order/cooking.vue - Cooking steps page with progress card, dish-grouped steps, step toggle, complete order button
+- Files modified:
+  - frontend/src/pages.json - Added cooking page route
+  - prd.json - Set US-022 passes: true
+- **Learnings for future iterations:**
+  - Cooking steps page reuses same patterns as shopping page: progress bar, loading/error states, fixed bottom bar
+  - CookingStepItem is presentational only — parent page handles API calls via `@toggle` event
+  - Backend getCookingSteps returns data grouped by dish — frontend iterates `dishes` array directly
+  - Backend checkCookingStep returns `allStepsDone` hint — frontend shows toast and reveals "complete order" button
+  - `completeOrder` from order.ts API module reused for marking order as completed after all steps done
+  - `formatTime` appends 'Z' to SQLite datetime string for correct JS Date parsing
+---

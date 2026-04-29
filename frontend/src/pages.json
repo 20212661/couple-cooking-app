@@ -54,6 +54,12 @@
       "style": {
         "navigationBarTitleText": "买菜清单"
       }
+    },
+    {
+      "path": "pages/order/cooking",
+      "style": {
+        "navigationBarTitleText": "做饭步骤"
+      }
     }
   ],
   "globalStyle": {
