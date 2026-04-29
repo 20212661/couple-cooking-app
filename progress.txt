@@ -107,3 +107,17 @@
   - Token payload: `{ userId: number }`, expiry: 30 days
   - API response pattern: `{ success: boolean, data?: {...}, message?: string }`
 ---
+
+## [2026-04-30] - US-005
+- Implemented couple space binding API (create, bind, query current)
+- Files created:
+  - backend/src/controllers/couple.ts - POST /create, POST /bind, GET /current
+  - backend/src/routes/couple.ts - Router with authMiddleware on all routes
+- Files modified:
+  - backend/src/app.ts - Mounted couple router at /api/couple
+- **Learnings for future iterations:**
+  - Use `ReturnType<typeof getDb>` for db parameter types instead of importing Database type directly
+  - Invite code uses chars A-Z (excluding I,O) and 2-9 to avoid ambiguity
+  - Couple space lookup: `(user1_id = ? OR user2_id = ?) AND status = 'active'`
+  - All couple routes require authMiddleware (applied via router.use)
+---
