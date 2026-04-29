@@ -14,6 +14,10 @@ import {
   confirmRoleSwitch,
   rejectRoleSwitch,
 } from '../controllers/order';
+import {
+  getShoppingList,
+  addShoppingItem,
+} from '../controllers/shoppingItem';
 
 export const router = Router();
 
@@ -30,4 +34,6 @@ router.post('/:id/complete', completeOrder);
 router.post('/:id/role-switch/request', requestRoleSwitch);
 router.post('/:id/role-switch/confirm', confirmRoleSwitch);
 router.post('/:id/role-switch/reject', rejectRoleSwitch);
+router.get('/:id/shopping-list', getShoppingList);
+router.post('/:id/shopping-items', addShoppingItem);
 router.get('/:id', getOrderById);
