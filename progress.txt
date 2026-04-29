@@ -266,3 +266,28 @@
   - `userStore.inviteCode` persists invite code from server, used on mount to restore created-code display
   - Styling follows login page pattern: #ff6b81 accent, 24rpx border-radius cards, shadow cards
 ---
+
+## [2026-04-30] - US-016
+- Implemented main layout with enhanced TabBar and skeleton content for all three tab pages
+- Files created:
+  - frontend/src/static/tabbar/menu.png - Menu tab icon (plate shape)
+  - frontend/src/static/tabbar/menu-active.png - Menu tab active icon (#ff6b81)
+  - frontend/src/static/tabbar/order.png - Order tab icon (document shape)
+  - frontend/src/static/tabbar/order-active.png - Order tab active icon
+  - frontend/src/static/tabbar/my.png - My tab icon (person shape)
+  - frontend/src/static/tabbar/my-active.png - My tab active icon
+  - scripts/gen-tabbar-icons.js - Node.js script to generate PNG icons programmatically
+- Files modified:
+  - frontend/src/pages.json - Added iconPath/selectedIconPath to tabBar items
+  - frontend/src/pages/index/index.vue - Enhanced with category tabs, dish grid skeleton, FAB button
+  - frontend/src/pages/order/index.vue - Enhanced with current order card skeleton, status bar, history section
+  - frontend/src/pages/my/index.vue - Enhanced with user avatar card, couple space info, menu items, logout
+  - prd.json - Set US-016 passes: true
+- **Learnings for future iterations:**
+  - TabBar icons generated via Node.js script using raw PNG format (zlib + CRC32) — no external deps needed
+  - WeChat tabBar icons: recommended 81x81px, only PNG/JPG supported (no SVG)
+  - Empty `<view>` elements should use self-closing `<view />` syntax per Vue lint rule
+  - My page uses `useUserStore()` to display real user/partner info — already wired up to backend data
+  - Menu page FAB button positioned at `bottom: 200rpx` to sit above tabBar
+  - Order status bar skeleton shows 4 dots (draft→confirm→shopping→cooking) for US-020 to build upon
+---
