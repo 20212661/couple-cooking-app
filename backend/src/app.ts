@@ -5,6 +5,7 @@ import { router as indexRouter } from './routes/index';
 import { router as authRouter } from './routes/auth';
 import { router as userRouter } from './routes/user';
 import { router as coupleRouter } from './routes/couple';
+import { router as dishRouter } from './routes/dish';
 
 const app = express();
 
@@ -17,6 +18,7 @@ app.use('/api', indexRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/user', userRouter);
 app.use('/api/couple', coupleRouter);
+app.use('/api/dishes', dishRouter);
 
 // 健康检查
 app.get('/health', (_req, res) => {

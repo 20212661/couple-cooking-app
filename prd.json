@@ -104,7 +104,7 @@
         "Typecheck 通过"
       ],
       "priority": 6,
-      "passes": false,
+      "passes": true,
       "notes": "示例菜品数据让开发时可以立即测试"
     },
     {
