@@ -254,3 +254,15 @@
   - App.vue onLaunch is the right place for auth init + redirect logic — runs before any page mounts
   - Login flow: dev mode uses any code string → backend mock returns `dev_<code>` as openid → creates/finds user
 ---
+
+## [2026-04-30] - US-015
+- Implemented frontend couple binding page with three states: unbound (create/bind), code created (display invite code), bound (show partner info)
+- Files modified:
+  - frontend/src/pages/couple/index.vue - Full rewrite from placeholder to complete couple binding page
+- **Learnings for future iterations:**
+  - Three-state UI pattern: unbound → code-created → bound, controlled by `createdCode` ref and `userStore.isBound()`
+  - `uni.setClipboardData` for copy-to-clipboard in mini-program (no navigator.clipboard)
+  - After bind success, call `userStore.fetchCoupleSpace()` to refresh state before navigation
+  - `userStore.inviteCode` persists invite code from server, used on mount to restore created-code display
+  - Styling follows login page pattern: #ff6b81 accent, 24rpx border-radius cards, shadow cards
+---
