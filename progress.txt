@@ -87,3 +87,23 @@
   - better-sqlite3 uses `import Database from 'better-sqlite3'` (default export), type is `Database.Database`
   - Use `db.pragma()` for SQLite pragmas like WAL mode and foreign keys
 ---
+
+## [2026-04-30] - US-004
+- Implemented WeChat login and user profile API with JWT authentication
+- Files created:
+  - backend/src/middleware/auth.ts - JWT auth middleware + token generation (30d expiry)
+  - backend/src/controllers/auth.ts - POST /api/auth/wechat-login (mock code2session in dev)
+  - backend/src/controllers/user.ts - GET /api/user/profile (authenticated)
+  - backend/src/routes/auth.ts - Auth routes mounted at /api/auth
+  - backend/src/routes/user.ts - User routes mounted at /api/user
+- Files modified:
+  - backend/src/app.ts - Wired up auth and user routers
+  - backend/package.json - Added jsonwebtoken + @types/jsonwebtoken
+- **Learnings for future iterations:**
+  - JWT_SECRET defaults to 'dev-secret-change-in-production', configurable via env
+  - Dev mode: mock code2session uses code as openid (prefix `dev_`), no real WeChat API call
+  - `declare global { namespace Express { ... } }` needs eslint-disable for @typescript-eslint/no-namespace
+  - All authenticated routes use `authMiddleware` which sets `req.user = { userId }`
+  - Token payload: `{ userId: number }`, expiry: 30 days
+  - API response pattern: `{ success: boolean, data?: {...}, message?: string }`
+---

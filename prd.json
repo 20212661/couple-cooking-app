@@ -72,7 +72,7 @@
         "Typecheck 通过"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": "开发阶段可 mock 微信 code2session 接口"
     },
     {
