@@ -449,6 +449,225 @@ function transitionOrderStatus(
   });
 }
 
+/**
+ * POST /api/orders/:id/role-switch/request
+ * Request a role mode switch for an order.
+ * Body: { requested_role_mode, to_user_id }
+ */
+export function requestRoleSwitch(req: Request, res: Response): void {
+  const coupleSpaceId = req.coupleSpaceId;
+  if (!coupleSpaceId) {
+    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
+    return;
+  }
+
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ success: false, message: '未认证' });
+    return;
+  }
+
+  const orderId = Number(req.params.id);
+  if (!orderId || !Number.isInteger(orderId)) {
+    res.status(400).json({ success: false, message: '无效的订单 ID' });
+    return;
+  }
+
+  const { requested_role_mode, to_user_id } = req.body as {
+    requested_role_mode?: string;
+    to_user_id?: number;
+  };
+
+  if (!requested_role_mode || !VALID_ROLE_MODES.includes(requested_role_mode as (typeof VALID_ROLE_MODES)[number])) {
+    res.status(400).json({ success: false, message: '无效的角色模式' });
+    return;
+  }
+
+  if (!to_user_id || !Number.isInteger(to_user_id)) {
+    res.status(400).json({ success: false, message: '缺少目标用户 ID' });
+    return;
+  }
+
+  const db = getDb();
+
+  // Verify order exists and belongs to couple space
+  const order = db.prepare(
+    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
+  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
+
+  if (!order) {
+    res.status(404).json({ success: false, message: '订单不存在' });
+    return;
+  }
+
+  // Only allow role switch before cooking starts
+  if (order.status === 'completed' || order.status === 'cancelled') {
+    res.status(400).json({ success: false, message: '已完成或已取消的订单不能切换角色' });
+    return;
+  }
+
+  // Cannot request if current role mode is the same
+  if (order.role_mode === requested_role_mode) {
+    res.status(400).json({ success: false, message: '请求的角色模式与当前相同' });
+    return;
+  }
+
+  // Check for existing pending switch request on this order
+  const existingPending = db.prepare(
+    "SELECT request_id FROM role_switch_requests WHERE order_id = ? AND status = 'pending'"
+  ).get(orderId) as { request_id: number } | undefined;
+
+  if (existingPending) {
+    res.status(400).json({ success: false, message: '该订单已有待处理的角色切换请求' });
+    return;
+  }
+
+  const result = db.prepare(
+    'INSERT INTO role_switch_requests (order_id, from_user_id, to_user_id, current_role_mode, requested_role_mode) VALUES (?, ?, ?, ?, ?)'
+  ).run(orderId, userId, to_user_id, order.role_mode, requested_role_mode);
+
+  res.status(201).json({
+    success: true,
+    data: {
+      requestId: result.lastInsertRowid,
+      orderId,
+      fromUserId: userId,
+      toUserId: to_user_id,
+      currentRoleMode: order.role_mode,
+      requestedRoleMode: requested_role_mode,
+      status: 'pending',
+    },
+  });
+}
+
+/**
+ * POST /api/orders/:id/role-switch/confirm
+ * Confirm a pending role switch request. Updates the order's role_mode and diner/cook.
+ */
+export function confirmRoleSwitch(req: Request, res: Response): void {
+  resolveRoleSwitch(req, res, 'approved');
+}
+
+/**
+ * POST /api/orders/:id/role-switch/reject
+ * Reject a pending role switch request.
+ */
+export function rejectRoleSwitch(req: Request, res: Response): void {
+  resolveRoleSwitch(req, res, 'rejected');
+}
+
+function resolveRoleSwitch(req: Request, res: Response, newStatus: 'approved' | 'rejected'): void {
+  const coupleSpaceId = req.coupleSpaceId;
+  if (!coupleSpaceId) {
+    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
+    return;
+  }
+
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ success: false, message: '未认证' });
+    return;
+  }
+
+  const orderId = Number(req.params.id);
+  if (!orderId || !Number.isInteger(orderId)) {
+    res.status(400).json({ success: false, message: '无效的订单 ID' });
+    return;
+  }
+
+  const db = getDb();
+
+  // Find the pending request for this order
+  const switchRequest = db.prepare(
+    'SELECT * FROM role_switch_requests WHERE order_id = ? AND status = \'pending\''
+  ).get(orderId) as {
+    request_id: number;
+    order_id: number;
+    from_user_id: number;
+    to_user_id: number;
+    current_role_mode: string;
+    requested_role_mode: string;
+    status: string;
+    created_at: string;
+  } | undefined;
+
+  if (!switchRequest) {
+    res.status(404).json({ success: false, message: '没有待处理的角色切换请求' });
+    return;
+  }
+
+  // Only the target user (to_user_id) can confirm/reject
+  if (userId !== switchRequest.to_user_id) {
+    res.status(403).json({ success: false, message: '只有被请求的用户才能确认或拒绝' });
+    return;
+  }
+
+  if (newStatus === 'approved') {
+    // Use a transaction to update both the request and the order
+    const transaction = db.transaction(() => {
+      db.prepare(
+        "UPDATE role_switch_requests SET status = 'approved' WHERE request_id = ?"
+      ).run(switchRequest.request_id);
+
+      // Compute new diner/cook based on requested role mode
+      const coupleSpace = db.prepare(
+        'SELECT user1_id, user2_id FROM couple_spaces WHERE couple_space_id = ?'
+      ).get(coupleSpaceId) as { user1_id: number; user2_id: number } | undefined;
+
+      if (!coupleSpace) {
+        throw new Error('情侣空间不存在');
+      }
+
+      const requesterId = switchRequest.from_user_id;
+      const partnerId = switchRequest.to_user_id;
+
+      let newDinerId: number | null = null;
+      let newCookId: number | null = null;
+
+      switch (switchRequest.requested_role_mode) {
+        case 'self_order_partner_cook':
+          newDinerId = requesterId;
+          newCookId = partnerId;
+          break;
+        case 'partner_order_self_cook':
+          newDinerId = partnerId;
+          newCookId = requesterId;
+          break;
+        case 'together':
+          newDinerId = null;
+          newCookId = null;
+          break;
+        case 'self_order_self_cook':
+          newDinerId = requesterId;
+          newCookId = requesterId;
+          break;
+      }
+
+      db.prepare(
+        "UPDATE orders SET role_mode = ?, diner_user_id = ?, cook_user_id = ?, updated_at = datetime('now') WHERE order_id = ?"
+      ).run(switchRequest.requested_role_mode, newDinerId, newCookId, orderId);
+    });
+
+    transaction();
+  } else {
+    db.prepare(
+      "UPDATE role_switch_requests SET status = 'rejected' WHERE request_id = ?"
+    ).run(switchRequest.request_id);
+  }
+
+  // Fetch updated order for response
+  const updatedOrder = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as OrderRow;
+
+  res.json({
+    success: true,
+    data: {
+      requestId: switchRequest.request_id,
+      status: newStatus,
+      order: buildOrderResponse(db, updatedOrder),
+    },
+  });
+}
+
 function buildOrderResponse(db: ReturnType<typeof getDb>, order: OrderRow) {
   // Fetch order items with dish info
   const items = db.prepare(
