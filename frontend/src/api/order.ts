@@ -33,6 +33,16 @@ export interface CookingStep {
   checkedAt: string | null
 }
 
+export interface PendingRoleSwitchRequest {
+  requestId: number
+  fromUserId: number
+  toUserId: number
+  currentRoleMode: string
+  requestedRoleMode: string
+  status: string
+  createdAt: string
+}
+
 export interface OrderDetail {
   orderId: number
   coupleSpaceId: number
@@ -47,6 +57,7 @@ export interface OrderDetail {
   items: OrderItem[]
   shoppingItems: ShoppingItem[]
   cookingSteps: CookingStep[]
+  pendingRoleSwitchRequest: PendingRoleSwitchRequest | null
 }
 
 /** POST /api/orders — 创建新订单 */
@@ -110,5 +121,40 @@ export function completeOrder(id: number) {
   return request<OrderDetail>({
     url: `/orders/${id}/complete`,
     method: 'POST',
+  })
+}
+
+/** POST /api/orders/:id/role-switch/request — 发起角色切换请求 */
+export function requestRoleSwitch(orderId: number, data: { requested_role_mode: string; to_user_id: number }) {
+  return request<{
+    requestId: number
+    orderId: number
+    fromUserId: number
+    toUserId: number
+    currentRoleMode: string
+    requestedRoleMode: string
+    status: string
+  }>({
+    url: `/orders/${orderId}/role-switch/request`,
+    method: 'POST',
+    data,
+  })
+}
+
+/** POST /api/orders/:id/role-switch/confirm — 确认角色切换 */
+export function confirmRoleSwitch(orderId: number, requestId: number) {
+  return request<{ requestId: number; status: string; order: OrderDetail }>({
+    url: `/orders/${orderId}/role-switch/confirm`,
+    method: 'POST',
+    data: { request_id: requestId },
+  })
+}
+
+/** POST /api/orders/:id/role-switch/reject — 拒绝角色切换 */
+export function rejectRoleSwitch(orderId: number, requestId: number) {
+  return request<{ requestId: number; status: string; order: OrderDetail }>({
+    url: `/orders/${orderId}/role-switch/reject`,
+    method: 'POST',
+    data: { request_id: requestId },
   })
 }

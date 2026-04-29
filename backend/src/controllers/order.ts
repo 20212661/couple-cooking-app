@@ -695,6 +695,19 @@ function buildOrderResponse(db: ReturnType<typeof getDb>, order: OrderRow) {
     `SELECT * FROM order_cooking_steps WHERE order_id = ? ORDER BY dish_id, step_number`
   ).all(order.order_id) as CookingStepRow[];
 
+  // Fetch pending role switch request (if any)
+  const pendingSwitch = db.prepare(
+    "SELECT request_id, from_user_id, to_user_id, current_role_mode, requested_role_mode, status, created_at FROM role_switch_requests WHERE order_id = ? AND status = 'pending' LIMIT 1"
+  ).get(order.order_id) as {
+    request_id: number;
+    from_user_id: number;
+    to_user_id: number;
+    current_role_mode: string;
+    requested_role_mode: string;
+    status: string;
+    created_at: string;
+  } | undefined;
+
   return {
     orderId: order.order_id,
     coupleSpaceId: order.couple_space_id,
@@ -706,6 +719,15 @@ function buildOrderResponse(db: ReturnType<typeof getDb>, order: OrderRow) {
     createdAt: order.created_at,
     updatedAt: order.updated_at,
     completedAt: order.completed_at,
+    pendingRoleSwitchRequest: pendingSwitch ? {
+      requestId: pendingSwitch.request_id,
+      fromUserId: pendingSwitch.from_user_id,
+      toUserId: pendingSwitch.to_user_id,
+      currentRoleMode: pendingSwitch.current_role_mode,
+      requestedRoleMode: pendingSwitch.requested_role_mode,
+      status: pendingSwitch.status,
+      createdAt: pendingSwitch.created_at,
+    } : null,
     items: items.map((item) => ({
       itemId: item.item_id,
       dishId: item.dish_id,
