@@ -1,6 +1,24 @@
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
 
+interface DishStepRow {
+  step_id: number;
+  dish_id: number;
+  step_number: number;
+  description: string;
+  duration_minutes: number;
+}
+
+interface CookingStepRow {
+  step_id: number;
+  order_id: number;
+  dish_id: number;
+  step_number: number;
+  description: string;
+  checked: number;
+  checked_at: string | null;
+}
+
 interface OrderRow {
   order_id: number;
   couple_space_id: number;
@@ -134,6 +152,178 @@ export function getCurrentOrder(req: Request, res: Response): void {
   });
 }
 
+/**
+ * PATCH /api/orders/:id/items
+ * Update the dish list for a draft order.
+ * Body: { items: [{ dish_id, quantity, notes? }] }
+ * Replaces all order_items, then regenerates shopping_items and order_cooking_steps.
+ */
+export function updateOrderItems(req: Request, res: Response): void {
+  const coupleSpaceId = req.coupleSpaceId;
+  if (!coupleSpaceId) {
+    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
+    return;
+  }
+
+  const orderId = Number(req.params.id);
+  if (!orderId || !Number.isInteger(orderId)) {
+    res.status(400).json({ success: false, message: '无效的订单 ID' });
+    return;
+  }
+
+  const { items } = req.body as {
+    items?: { dish_id: number; quantity: number; notes?: string }[];
+  };
+
+  if (!Array.isArray(items) || items.length === 0) {
+    res.status(400).json({ success: false, message: 'items 不能为空数组' });
+    return;
+  }
+
+  for (const item of items) {
+    if (!item.dish_id || !Number.isInteger(item.dish_id)) {
+      res.status(400).json({ success: false, message: '每个 item 必须有有效的 dish_id' });
+      return;
+    }
+    if (!item.quantity || !Number.isInteger(item.quantity) || item.quantity < 1) {
+      res.status(400).json({ success: false, message: '每个 item 必须有有效的 quantity (≥1)' });
+      return;
+    }
+  }
+
+  const db = getDb();
+
+  // Verify order exists, belongs to this couple space, and is in draft status
+  const order = db.prepare(
+    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
+  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
+
+  if (!order) {
+    res.status(404).json({ success: false, message: '订单不存在' });
+    return;
+  }
+
+  if (order.status !== 'draft') {
+    res.status(400).json({ success: false, message: '只能修改草稿状态的订单' });
+    return;
+  }
+
+  // Validate all dish_ids exist in this couple space
+  const dishIds = items.map((item) => item.dish_id);
+  const placeholders = dishIds.map(() => '?').join(',');
+  const validDishes = db.prepare(
+    `SELECT dish_id FROM dishes WHERE dish_id IN (${placeholders}) AND couple_space_id = ?`
+  ).all(...dishIds, coupleSpaceId) as { dish_id: number }[];
+
+  if (validDishes.length !== dishIds.length) {
+    res.status(400).json({ success: false, message: '部分菜品不存在或不属于当前情侣空间' });
+    return;
+  }
+
+  // Use a transaction to replace items, shopping items, and cooking steps atomically
+  const transaction = db.transaction(() => {
+    // Delete existing order items, shopping items, and cooking steps
+    db.prepare('DELETE FROM order_items WHERE order_id = ?').run(orderId);
+    db.prepare('DELETE FROM shopping_items WHERE order_id = ?').run(orderId);
+    db.prepare('DELETE FROM order_cooking_steps WHERE order_id = ?').run(orderId);
+
+    // Insert new order items
+    const insertItem = db.prepare(
+      'INSERT INTO order_items (order_id, dish_id, quantity, notes) VALUES (?, ?, ?, ?)'
+    );
+
+    // Collect unique dish IDs for shopping items and cooking steps generation
+    const uniqueDishIds = [...new Set(dishIds)];
+
+    // Fetch dish names for shopping items
+    const dishNameMap = new Map<number, string>();
+    const dishRows = db.prepare(
+      `SELECT dish_id, name FROM dishes WHERE dish_id IN (${uniqueDishIds.map(() => '?').join(',')})`
+    ).all(...uniqueDishIds) as { dish_id: number; name: string }[];
+    for (const row of dishRows) {
+      dishNameMap.set(row.dish_id, row.name);
+    }
+
+    // Insert shopping items (one per dish: "[菜名]食材")
+    const insertShoppingItem = db.prepare(
+      'INSERT INTO shopping_items (order_id, name) VALUES (?, ?)'
+    );
+
+    // Fetch dish steps for cooking steps generation
+    const insertCookingStep = db.prepare(
+      'INSERT INTO order_cooking_steps (order_id, dish_id, step_number, description) VALUES (?, ?, ?, ?)'
+    );
+
+    for (const dishId of uniqueDishIds) {
+      const dishName = dishNameMap.get(dishId);
+      if (dishName) {
+        insertShoppingItem.run(orderId, `${dishName}食材`);
+      }
+
+      // Copy dish steps to order_cooking_steps
+      const steps = db.prepare(
+        'SELECT * FROM dish_steps WHERE dish_id = ? ORDER BY step_number'
+      ).all(dishId) as DishStepRow[];
+
+      for (const step of steps) {
+        insertCookingStep.run(orderId, dishId, step.step_number, step.description);
+      }
+    }
+
+    // Insert order items
+    for (const item of items) {
+      insertItem.run(orderId, item.dish_id, item.quantity, item.notes ?? '');
+    }
+
+    // Update order's updated_at
+    db.prepare("UPDATE orders SET updated_at = datetime('now') WHERE order_id = ?").run(orderId);
+  });
+
+  transaction();
+
+  // Fetch updated order for response
+  const updatedOrder = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as OrderRow;
+
+  res.json({
+    success: true,
+    data: buildOrderResponse(db, updatedOrder),
+  });
+}
+
+/**
+ * GET /api/orders/:id
+ * Get full order details by ID.
+ */
+export function getOrderById(req: Request, res: Response): void {
+  const coupleSpaceId = req.coupleSpaceId;
+  if (!coupleSpaceId) {
+    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
+    return;
+  }
+
+  const orderId = Number(req.params.id);
+  if (!orderId || !Number.isInteger(orderId)) {
+    res.status(400).json({ success: false, message: '无效的订单 ID' });
+    return;
+  }
+
+  const db = getDb();
+
+  const order = db.prepare(
+    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
+  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
+
+  if (!order) {
+    res.status(404).json({ success: false, message: '订单不存在' });
+    return;
+  }
+
+  res.json({
+    success: true,
+    data: buildOrderResponse(db, order),
+  });
+}
+
 function buildOrderResponse(db: ReturnType<typeof getDb>, order: OrderRow) {
   // Fetch order items with dish info
   const items = db.prepare(
@@ -155,6 +345,11 @@ function buildOrderResponse(db: ReturnType<typeof getDb>, order: OrderRow) {
   const shoppingItems = db.prepare(
     'SELECT * FROM shopping_items WHERE order_id = ? ORDER BY created_at ASC'
   ).all(order.order_id) as ShoppingItemRow[];
+
+  // Fetch cooking steps
+  const cookingSteps = db.prepare(
+    `SELECT * FROM order_cooking_steps WHERE order_id = ? ORDER BY dish_id, step_number`
+  ).all(order.order_id) as CookingStepRow[];
 
   return {
     orderId: order.order_id,
@@ -186,6 +381,14 @@ function buildOrderResponse(db: ReturnType<typeof getDb>, order: OrderRow) {
       name: si.name,
       checked: si.checked === 1,
       createdAt: si.created_at,
+    })),
+    cookingSteps: cookingSteps.map((cs) => ({
+      stepId: cs.step_id,
+      dishId: cs.dish_id,
+      stepNumber: cs.step_number,
+      description: cs.description,
+      checked: cs.checked === 1,
+      checkedAt: cs.checked_at,
     })),
   };
 }
