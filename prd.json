@@ -232,7 +232,7 @@
     },
     {
       "id": "US-015",
-      "title": "前端 - 情侣绑定页",
+      "title": "前端 - 情侣绑定页 (update PRD progress)",
       "description": "实现情侣空间创建和邀请码绑定页面。",
       "acceptanceCriteria": [
         "pages/couple/index.vue 绑定页面",
@@ -244,7 +244,7 @@
         "Typecheck 通过"
       ],
       "priority": 15,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
