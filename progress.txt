@@ -12,6 +12,8 @@
 - All migration SQL uses `IF NOT EXISTS` for idempotency
 - SQLite CHECK constraints enforce enum values (role_mode, status enums)
 - DB stored at backend/data/app.db, ignored by git
+- All couple-scoped routes: chain `authMiddleware` + `coupleSpaceMiddleware` to get `req.coupleSpaceId`
+- `coupleSpaceMiddleware` in middleware/coupleSpace.ts resolves user → couple_space_id, returns 400 if unbound
 
 ---
 
@@ -120,4 +122,20 @@
   - Invite code uses chars A-Z (excluding I,O) and 2-9 to avoid ambiguity
   - Couple space lookup: `(user1_id = ? OR user2_id = ?) AND status = 'active'`
   - All couple routes require authMiddleware (applied via router.use)
+---
+
+## [2026-04-30] - US-006
+- Implemented dish list and detail API with couple space scoping
+- Files created:
+  - backend/src/controllers/dish.ts - GET / (list with category filter), GET /:id (detail with steps)
+  - backend/src/routes/dish.ts - Router with auth + coupleSpace middleware
+  - backend/src/middleware/coupleSpace.ts - Resolves req.coupleSpaceId from authenticated user's active couple space
+  - backend/src/migrations/010_seed_sample_dishes.sql - 8 sample dishes with steps (idempotent seed)
+- Files modified:
+  - backend/src/app.ts - Mounted dish router at /api/dishes
+- **Learnings for future iterations:**
+  - `coupleSpaceMiddleware` resolves user → couple_space_id and attaches to `req.coupleSpaceId` — reuse for all couple-scoped routes
+  - Seed migration uses `WHERE NOT EXISTS` pattern for idempotency (checks if data already exists)
+  - Dish routes require both `authMiddleware` and `coupleSpaceMiddleware` (chained via router.use)
+  - 8 sample dishes: 番茄炒蛋, 红烧排骨, 清炒西兰花, 番茄蛋花汤, 宫保鸡丁, 蒜蓉空心菜, 紫菜蛋花汤, 蛋炒饭
 ---
