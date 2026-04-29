@@ -164,3 +164,29 @@
   - INCOMPLETE_STATUSES array is shared between create (check) and current (query) — keep in sync if statuses change
   - Shopping items generation from dishes deferred to US-009 (when items are added via PATCH)
 ---
+
+## [2026-04-30] - US-009
+- Implemented order item management API (PATCH items + GET order by ID)
+- Files modified:
+  - backend/src/controllers/order.ts - Added `updateOrderItems` (PATCH /:id/items) and `getOrderById` (GET /:id), extended `buildOrderResponse` to include cookingSteps
+  - backend/src/routes/order.ts - Added PATCH /:id/items and GET /:id routes
+- **Learnings for future iterations:**
+  - `updateOrderItems` uses a transaction to atomically replace all order_items, shopping_items, and order_cooking_steps
+  - Shopping items generation: one item per unique dish as "[菜名]食材" — simple approach since dishes table has no explicit ingredient list
+  - Cooking steps copied from dish_steps → order_cooking_steps for each dish in the order
+  - `buildOrderResponse` now returns cookingSteps array (stepId, dishId, stepNumber, description, checked, checkedAt)
+  - Route order: `/current` is defined before `/:id` pattern (from US-008), so no collision issue
+  - PATCH /:id/items validates: order exists, belongs to couple space, status=draft, all dish_ids valid
+---
+
+## [2026-04-30] - US-010
+- Implemented order lifecycle status transitions (submit/confirm/start-cooking/complete)
+- Files modified:
+  - backend/src/controllers/order.ts - Added submitOrder, confirmOrder, startCooking, completeOrder + generic transitionOrderStatus helper
+  - backend/src/routes/order.ts - Added POST /:id/submit, /:id/confirm, /:id/start-cooking, /:id/complete
+- **Learnings for future iterations:**
+  - `transitionOrderStatus` is a generic helper that validates from→to status — reusable if more transitions are added
+  - `completeOrder` is separate from the generic helper because it also sets `completed_at = datetime('now')`
+  - Route registration order: lifecycle actions (`/:id/submit`, etc.) are placed before `/:id` GET to avoid pattern collision
+  - All transitions validate: order exists, belongs to couple space, current status matches expected `from` status
+---
