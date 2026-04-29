@@ -12,6 +12,9 @@ export default tseslint.config(
       parserOptions: {
         parser: tseslint.parser,
       },
+      globals: {
+        uni: 'readonly',
+      },
     },
     rules: {
       'vue/multi-word-component-names': 'off',
