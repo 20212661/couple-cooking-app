@@ -327,7 +327,7 @@
         "Typecheck 通过"
       ],
       "priority": 20,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {

@@ -347,3 +347,21 @@
   - Menu page FAB button already navigates to /pages/order/create — wired up correctly
   - `uni.redirectTo` used instead of `uni.navigateTo` after order creation to prevent back navigation to create page
 ---
+
+## [2026-04-30] - US-020
+- Implemented order detail page with OrderStatusBar and RoleStatusCard components
+- Files created:
+  - frontend/src/components/OrderStatusBar.vue - Status bar showing draft→pending_confirm→waiting_shopping→cooking→completed flow with active step highlighting
+  - frontend/src/components/RoleStatusCard.vue - Role card showing diner/cook with avatars, supports "together" mode (null IDs → 显示"一起")
+  - frontend/src/pages/order/detail.vue - Order detail page with status bar, role card, dish list, action links, and status-based action buttons
+- Files modified:
+  - frontend/src/pages.json - Added order detail page route
+  - prd.json - Set US-020 passes: true
+- **Learnings for future iterations:**
+  - OrderStatusBar uses index comparison to determine active/completed steps — current step gets a ring shadow effect
+  - RoleStatusCard resolves diner/cook names by comparing userId with current user and partner — handles null IDs as "一起"
+  - Action button visibility: draft→anyone can submit; pending_confirm→cook/together confirms; waiting_shopping→cook/together starts cooking; cooking→anyone completes
+  - Detail page uses `onLoad` to get order ID from query params, `onMounted` to fetch data
+  - `isCook` and `isTogether` control which action buttons appear — `isDiner` not needed for current permissions
+  - Quick links to shopping list and cooking steps shown based on order status (waiting_shopping/cooking)
+---
