@@ -401,3 +401,18 @@
   - `completeOrder` from order.ts API module reused for marking order as completed after all steps done
   - `formatTime` appends 'Z' to SQLite datetime string for correct JS Date parsing
 ---
+
+## [2026-04-30] - US-023
+- Implemented role switch UI on order detail page with modal popup, incoming/outgoing request cards, confirm/reject buttons
+- Files modified:
+  - backend/src/controllers/order.ts - Added `pendingRoleSwitchRequest` field to `buildOrderResponse` (queries role_switch_requests for pending request)
+  - frontend/src/api/order.ts - Added `PendingRoleSwitchRequest` type + `requestRoleSwitch`, `confirmRoleSwitch`, `rejectRoleSwitch` API functions
+  - frontend/src/pages/order/detail.vue - Added "切换角色" button, bottom-sheet modal with RoleModeSelector, incoming request card (confirm/reject), outgoing request card (waiting indicator)
+- prd.json - Set US-023 passes: true
+- **Learnings for future iterations:**
+  - `buildOrderResponse` now includes `pendingRoleSwitchRequest` field — frontend can detect pending switch without separate API call
+  - `PendingRoleSwitchRequest` type added to order.ts — includes `fromUserId`, `toUserId`, `requestedRoleMode`
+  - Incoming vs outgoing determined by comparing `pendingRequest.toUserId === currentUserId` (incoming) vs `pendingRequest.fromUserId === currentUserId` (outgoing)
+  - Bottom-sheet modal pattern: `position: fixed` overlay with `align-items: flex-end`, content has top border-radius
+  - `v-if` guards on `incomingSwitchRequest` don't narrow the type for template interpolation — use optional chaining `?.` for safety
+---
