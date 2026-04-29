@@ -1,14 +1,14 @@
-# 微信点餐小程序 - Claude Code 项目指令
+# 情侣做饭点餐小程序 - Claude Code 项目指令
 
 ## 项目概述
 
-微信点餐小程序，支持用户浏览菜单、加入购物车、下单、查看订单等功能。
+情侣专属做饭协作小程序。两位伴侣在同一个空间中，一人点餐、一人做饭（或一起做）。核心流程：选菜 → 下单 → 确认 → 买食材 → 做饭 → 完成。支持本餐角色模式切换（我点TA做、TA点我做、一起做、自己做自己吃）。
 
 ## 技术栈
 
 - **前端**: uni-app (Vue 3 + Composition API + TypeScript)
-- **后端**: Node.js + Express/Koa（独立后端服务）
-- **数据库**: 待定
+- **后端**: Node.js + Express + TypeScript
+- **数据库**: SQLite (better-sqlite3，轻量本地开发) / 可迁移至 PostgreSQL
 - **构建工具**: Vite（uni-app 内置）
 
 ## 项目结构
