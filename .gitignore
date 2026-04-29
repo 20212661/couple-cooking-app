@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+unpackage/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Ralph runtime (generated files)
+prd.json
+progress.txt
+.last-branch
+archive/
+
+# Logs
+*.log
+npm-debug.log*
+
+# WeChat DevTools
+.tea/
