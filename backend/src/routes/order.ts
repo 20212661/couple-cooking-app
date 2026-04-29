@@ -18,6 +18,7 @@ import {
   getShoppingList,
   addShoppingItem,
 } from '../controllers/shoppingItem';
+import { getCookingSteps } from '../controllers/cookingStep';
 
 export const router = Router();
 
@@ -36,4 +37,5 @@ router.post('/:id/role-switch/confirm', confirmRoleSwitch);
 router.post('/:id/role-switch/reject', rejectRoleSwitch);
 router.get('/:id/shopping-list', getShoppingList);
 router.post('/:id/shopping-items', addShoppingItem);
+router.get('/:id/cooking-steps', getCookingSteps);
 router.get('/:id', getOrderById);
