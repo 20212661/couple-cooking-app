@@ -7,28 +7,71 @@
     </view>
 
     <!-- Category Tabs -->
-    <scroll-view scroll-x class="category-tabs">
+    <scroll-view
+      scroll-x
+      class="category-tabs"
+    >
       <view
         v-for="cat in categories"
         :key="cat"
         class="tab-item"
         :class="{ active: activeCategory === cat }"
-        @tap="activeCategory = cat"
+        @tap="switchCategory(cat)"
       >
         <text class="tab-text">{{ cat }}</text>
       </view>
     </scroll-view>
 
-    <!-- Dish Grid -->
-    <view class="dish-grid">
-      <view v-for="i in 6" :key="i" class="dish-card">
-        <view class="dish-image" />
-        <view class="dish-info">
-          <view class="dish-name-skeleton" />
-          <view class="dish-meta-skeleton" />
+    <!-- Dish List with pull-to-refresh -->
+    <scroll-view
+      scroll-y
+      class="dish-scroll"
+      refresher-enabled
+      :refresher-triggered="refreshing"
+      @refresherrefresh="onRefresh"
+    >
+      <!-- Loading -->
+      <view
+        v-if="loading && !dishes.length"
+        class="dish-grid"
+      >
+        <view
+          v-for="i in 6"
+          :key="i"
+          class="dish-card-skeleton"
+        >
+          <view class="skeleton-image" />
+          <view class="skeleton-info">
+            <view class="skeleton-name" />
+            <view class="skeleton-meta" />
+          </view>
         </view>
       </view>
-    </view>
+
+      <!-- Empty state -->
+      <EmptyState
+        v-else-if="!loading && !dishes.length"
+        icon="🍽️"
+        text="还没有菜品，快去添加一道吧"
+      />
+
+      <!-- Dish Grid -->
+      <view
+        v-else
+        class="dish-grid"
+      >
+        <view
+          v-for="dish in dishes"
+          :key="dish.dishId"
+          class="dish-card-wrap"
+        >
+          <DishCard
+            :dish="dish"
+            @tap="goDetail(dish.dishId)"
+          />
+        </view>
+      </view>
+    </scroll-view>
 
     <!-- Floating Action Button -->
     <view
@@ -43,19 +86,63 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { getDishes } from '../../api/dish'
+import type { DishItem } from '../../api/dish'
+import DishCard from '../../components/DishCard.vue'
+import EmptyState from '../../components/EmptyState.vue'
 
 const categories = ['全部', '荤菜', '素菜', '汤', '主食']
 const activeCategory = ref('全部')
+const dishes = ref<DishItem[]>([])
+const loading = ref(false)
+const refreshing = ref(false)
+
+async function fetchDishes() {
+  loading.value = true
+  try {
+    const res = await getDishes(activeCategory.value)
+    if (res.success && res.data) {
+      dishes.value = res.data
+    }
+  } catch {
+    uni.showToast({ title: '加载失败', icon: 'none' })
+  } finally {
+    loading.value = false
+    refreshing.value = false
+  }
+}
+
+function switchCategory(cat: string) {
+  if (activeCategory.value === cat) return
+  activeCategory.value = cat
+  fetchDishes()
+}
+
+function onRefresh() {
+  refreshing.value = true
+  fetchDishes()
+}
+
+function goDetail(dishId: number) {
+  uni.navigateTo({ url: `/pages/dish/detail?id=${dishId}` })
+}
 
 function goCreateOrder() {
   uni.navigateTo({ url: '/pages/order/create' })
 }
+
+onShow(() => {
+  fetchDishes()
+})
 </script>
 
 <style scoped>
 .page {
   min-height: 100vh;
-  padding-bottom: 120rpx;
+  display: flex;
+  flex-direction: column;
+  background-color: #f5f5f5;
 }
 
 .header {
@@ -109,32 +196,42 @@ function goCreateOrder() {
   color: #666;
 }
 
+.dish-scroll {
+  flex: 1;
+  padding-bottom: 140rpx;
+}
+
 .dish-grid {
   display: flex;
   flex-wrap: wrap;
   padding: 0 20rpx;
 }
 
-.dish-card {
+.dish-card-wrap {
   width: calc(50% - 20rpx);
   margin: 10rpx;
+}
+
+/* Skeleton styles */
+.dish-card-skeleton {
+  width: 100%;
   background-color: #fff;
   border-radius: 16rpx;
   overflow: hidden;
   box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
 }
 
-.dish-image {
+.skeleton-image {
   width: 100%;
   height: 240rpx;
   background-color: #f0f0f0;
 }
 
-.dish-info {
+.skeleton-info {
   padding: 20rpx;
 }
 
-.dish-name-skeleton {
+.skeleton-name {
   width: 60%;
   height: 28rpx;
   background-color: #f0f0f0;
@@ -142,7 +239,7 @@ function goCreateOrder() {
   margin-bottom: 12rpx;
 }
 
-.dish-meta-skeleton {
+.skeleton-meta {
   width: 80%;
   height: 22rpx;
   background-color: #f5f5f5;
