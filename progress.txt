@@ -217,3 +217,19 @@
   - Route registration: order-scoped routes (/:id/shopping-list, /:id/shopping-items) must be before the catch-all /:id GET route
   - Two-route-group pattern: order-scoped operations on order router, direct item operations on separate shopping-items router — both share same auth + coupleSpace middleware chain
 ---
+
+## [2026-04-30] - US-013
+- Implemented cooking steps query and check toggle APIs
+- Files created:
+  - backend/src/controllers/cookingStep.ts - getCookingSteps (GET /api/orders/:id/cooking-steps) + checkCookingStep (PATCH /api/cooking-steps/:id/check)
+  - backend/src/routes/cookingStep.ts - Router at /api/cooking-steps with PATCH /:id/check
+- Files modified:
+  - backend/src/routes/order.ts - Added GET /:id/cooking-steps route (before /:id catch-all)
+  - backend/src/app.ts - Mounted cookingStep router at /api/cooking-steps
+- **Learnings for future iterations:**
+  - getCookingSteps returns steps grouped by dish with progress info (total/completed/allDone)
+  - checkCookingStep validates order is in 'cooking' status before allowing check toggles
+  - When all steps are checked, returns `allStepsDone: true` with a `hint` message — does NOT auto-transition order to completed (caller decides)
+  - Unchecking a step clears `checked_at` to NULL
+  - Same two-route-group pattern as shopping items: order-scoped GET on order router, direct item PATCH on separate router
+---
