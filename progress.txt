@@ -416,3 +416,19 @@
   - Bottom-sheet modal pattern: `position: fixed` overlay with `align-items: flex-end`, content has top border-radius
   - `v-if` guards on `incomingSwitchRequest` don't narrow the type for template interpolation — use optional chaining `?.` for safety
 ---
+
+## [2026-04-30] - US-024
+- Implemented My page with order history and random dish recommendation
+- Files modified:
+  - backend/src/controllers/order.ts - Added `getOrderHistory` function (GET completed orders with items)
+  - backend/src/routes/order.ts - Added GET /history route (before /:id to avoid collision)
+  - frontend/src/api/order.ts - Added `OrderHistoryItem` type and `getOrderHistory()` function
+  - frontend/src/pages/my/index.vue - Full rewrite: user card, couple space link, random dish (navigates to dish detail), order history list, logout button
+- prd.json - Set US-024 passes: true
+- **Learnings for future iterations:**
+  - GET /history route registered before /:id — same pattern as /current vs /:id from US-008
+  - Order history items only include order metadata + dish items (no shopping/cooking steps) to keep response lightweight
+  - `onShow` from `@dcloudio/uni-app` refreshes history each time the tab is shown — ensures fresh data
+  - Random dish feature: calls `getRandomDishes(1)` then navigates to dish detail page — reuses existing detail page
+  - History card shows date, role mode tag, and dish tags in a compact layout
+---
