@@ -310,3 +310,40 @@
   - ESLint `vue/max-attributes-per-line` warning auto-fixable with `--fix` — no need to manually format
   - Components dir was empty before US-017; new components go in frontend/src/components/
 ---
+
+## [2026-04-30] - US-018
+- Implemented dish detail page with hero image, cooking steps, quantity picker, and "add to order" functionality
+- Files created:
+  - frontend/src/api/order.ts - Order API module with TypeScript types (OrderDetail, OrderItem, ShoppingItem, CookingStep) and 8 API functions
+- Files modified:
+  - frontend/src/pages/dish/detail.vue - Full rewrite from placeholder to complete detail page
+- **Learnings for future iterations:**
+  - `request.ts` method type doesn't include 'PATCH' — backend PATCH endpoints use 'PUT' method in frontend API calls (backend still handles as PATCH)
+  - "Add to order" flow: getCurrentOrder → if draft exists, append item; if not, createOrder then updateOrderItems
+  - `updateOrderItems` replaces ALL items — must merge existing items with new one before calling
+  - When dish already in order, increment quantity rather than adding duplicate entry
+  - Bottom bar with fixed positioning for action buttons — leave padding-bottom on page content to prevent overlap
+  - `onLoad` from `@dcloudio/uni-app` provides `options` object with query params (e.g., `?id=123`)
+  - Order API module created early (US-018) — contains all order endpoints for US-019 through US-023 to reuse
+---
+
+## [2026-04-30] - US-019
+- Implemented create order page with RoleModeSelector component and 3-step order creation flow
+- Files created:
+  - frontend/src/components/RoleModeSelector.vue - Role mode selector with 4 card options (我点TA做/TA点我做/一起做/自己做自己吃)
+  - frontend/src/pages/order/create.vue - 3-step order creation: select role mode → select dishes → review & confirm
+- Files modified:
+  - backend/src/controllers/couple.ts - Added `userId` to partner object in GET /current response
+  - frontend/src/api/couple.ts - Updated PartnerInfo type to include userId
+  - frontend/src/stores/user.ts - Updated PartnerInfo interface and fetchCoupleSpace to store partner userId
+  - frontend/src/pages.json - Added order/create page route
+  - prd.json - Set US-019 passes: true
+- **Learnings for future iterations:**
+  - Backend couple space GET /current now returns partner's userId — needed for setting diner/cook IDs on order creation
+  - Role mode → diner/cook mapping: self_order_partner_cook → me=diner, partner=cook; partner_order_self_cook → partner=diner, me=cook; together → null/null; self_order_self_cook → me/me
+  - Order creation flow: createOrder(role_mode, diner/cook IDs) → updateOrderItems(orderId, items[]) → redirect to order detail
+  - DishCard component reused on create page — component is flexible enough for different contexts
+  - 3-step UI pattern: step 1 (role mode) → step 2 (dish selection with category tabs) → step 3 (review + confirm)
+  - Menu page FAB button already navigates to /pages/order/create — wired up correctly
+  - `uni.redirectTo` used instead of `uni.navigateTo` after order creation to prevent back navigation to create page
+---
