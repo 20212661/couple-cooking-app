@@ -139,3 +139,28 @@
   - Dish routes require both `authMiddleware` and `coupleSpaceMiddleware` (chained via router.use)
   - 8 sample dishes: 番茄炒蛋, 红烧排骨, 清炒西兰花, 番茄蛋花汤, 宫保鸡丁, 蒜蓉空心菜, 紫菜蛋花汤, 蛋炒饭
 ---
+
+## [2026-04-30] - US-007
+- Implemented random dish recommendation API
+- Files modified:
+  - backend/src/controllers/dish.ts - Added `getRandomDishes` function using SQLite RANDOM() + LIMIT
+  - backend/src/routes/dish.ts - Added GET /random route (before /:id to avoid route collision)
+- **Learnings for future iterations:**
+  - Route order matters: `/random` must be registered before `/:id` or Express treats "random" as an id param
+  - SQLite `ORDER BY RANDOM()` is the simplest way to get random rows
+  - Batch fetch steps with `IN (?)` clause and group in JS via Map — avoids N+1 queries
+---
+
+## [2026-04-30] - US-008
+- Implemented create order and get current order API
+- Files created:
+  - backend/src/controllers/order.ts - POST / (create order), GET /current (get current incomplete order)
+  - backend/src/routes/order.ts - Router with auth + coupleSpace middleware
+- Files modified:
+  - backend/src/app.ts - Mounted order router at /api/orders
+- **Learnings for future iterations:**
+  - Order creation validates: no existing incomplete order in the same couple space (draft/pending_confirm/waiting_shopping/cooking)
+  - `buildOrderResponse` helper extracts order + items + shopping items in one call — reuse for GET /:id in US-009
+  - INCOMPLETE_STATUSES array is shared between create (check) and current (query) — keep in sync if statuses change
+  - Shopping items generation from dishes deferred to US-009 (when items are added via PATCH)
+---
