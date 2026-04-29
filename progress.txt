@@ -190,3 +190,30 @@
   - Route registration order: lifecycle actions (`/:id/submit`, etc.) are placed before `/:id` GET to avoid pattern collision
   - All transitions validate: order exists, belongs to couple space, current status matches expected `from` status
 ---
+
+## [2026-04-30] - US-011
+- Implemented role switch request/confirm/reject APIs
+- Files modified:
+  - backend/src/controllers/order.ts - Added requestRoleSwitch, confirmRoleSwitch, rejectRoleSwitch, resolveRoleSwitch helper
+  - backend/src/routes/order.ts - Added POST /:id/role-switch/request, /:id/role-switch/confirm, /:id/role-switch/reject
+- **Learnings for future iterations:**
+  - `resolveRoleSwitch` is a shared helper for both confirm and reject — only differs in the target status ('approved'/'rejected')
+  - On approval, diner/cook IDs are recomputed from requested_role_mode: self_order_partner_cook → requester=diner, partner=cook; partner_order_self_cook → partner=diner, requester=cook; together → both null; self_order_self_cook → requester=both
+  - Only `to_user_id` (the partner being asked) can confirm/reject — enforced with 403
+  - Role switch only allowed before cooking starts (completed/cancelled orders rejected)
+  - Transaction used on approval to atomically update both role_switch_requests and orders
+---
+
+## [2026-04-30] - US-012
+- Implemented shopping list CRUD + check toggle APIs
+- Files created:
+  - backend/src/controllers/shoppingItem.ts - 5 handler functions: getShoppingList, addShoppingItem, checkShoppingItem, updateShoppingItem, deleteShoppingItem
+  - backend/src/routes/shoppingItem.ts - Router at /api/shopping-items with PATCH /:id/check, PATCH /:id, DELETE /:id
+- Files modified:
+  - backend/src/routes/order.ts - Added GET /:id/shopping-list and POST /:id/shopping-items (order-scoped routes)
+  - backend/src/app.ts - Mounted shoppingItem router at /api/shopping-items
+- **Learnings for future iterations:**
+  - Shopping item ownership validated via JOIN with orders table to check couple_space_id — avoids direct couple_space_id column on shopping_items
+  - Route registration: order-scoped routes (/:id/shopping-list, /:id/shopping-items) must be before the catch-all /:id GET route
+  - Two-route-group pattern: order-scoped operations on order router, direct item operations on separate shopping-items router — both share same auth + coupleSpace middleware chain
+---
