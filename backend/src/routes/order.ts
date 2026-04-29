@@ -5,6 +5,7 @@ import {
   createOrder,
   getCurrentOrder,
   updateOrderItems,
+  getOrderHistory,
   getOrderById,
   submitOrder,
   confirmOrder,
@@ -27,6 +28,7 @@ router.use(coupleSpaceMiddleware);
 
 router.post('/', createOrder);
 router.get('/current', getCurrentOrder);
+router.get('/history', getOrderHistory);
 router.patch('/:id/items', updateOrderItems);
 router.post('/:id/submit', submitOrder);
 router.post('/:id/confirm', confirmOrder);

@@ -76,6 +76,22 @@ export function getCurrentOrder() {
   })
 }
 
+export interface OrderHistoryItem {
+  orderId: number
+  roleMode: string
+  status: string
+  createdAt: string
+  completedAt: string | null
+  items: OrderItem[]
+}
+
+/** GET /api/orders/history — 获取已完成的历史订单 */
+export function getOrderHistory() {
+  return request<OrderHistoryItem[]>({
+    url: '/orders/history',
+  })
+}
+
 /** GET /api/orders/:id — 获取订单详情 */
 export function getOrderById(id: number) {
   return request<OrderDetail>({

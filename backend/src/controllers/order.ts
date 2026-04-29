@@ -291,6 +291,65 @@ export function updateOrderItems(req: Request, res: Response): void {
 }
 
 /**
+ * GET /api/orders/history
+ * Get completed orders for the couple space.
+ */
+export function getOrderHistory(req: Request, res: Response): void {
+  const coupleSpaceId = req.coupleSpaceId;
+  if (!coupleSpaceId) {
+    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
+    return;
+  }
+
+  const db = getDb();
+
+  const orders = db.prepare(
+    "SELECT * FROM orders WHERE couple_space_id = ? AND status = 'completed' ORDER BY completed_at DESC"
+  ).all(coupleSpaceId) as OrderRow[];
+
+  const history = orders.map((order) => {
+    const items = db.prepare(
+      `SELECT oi.*, d.name as dish_name, d.description as dish_description,
+              d.image_url as dish_image_url, d.category, d.difficulty, d.cooking_time
+       FROM order_items oi
+       JOIN dishes d ON oi.dish_id = d.dish_id
+       WHERE oi.order_id = ?`
+    ).all(order.order_id) as (OrderItemRow & {
+      dish_name: string;
+      dish_description: string;
+      dish_image_url: string;
+      category: string;
+      difficulty: string;
+      cooking_time: number;
+    })[];
+
+    return {
+      orderId: order.order_id,
+      roleMode: order.role_mode,
+      status: order.status,
+      createdAt: order.created_at,
+      completedAt: order.completed_at,
+      items: items.map((item) => ({
+        itemId: item.item_id,
+        dishId: item.dish_id,
+        quantity: item.quantity,
+        notes: item.notes,
+        dish: {
+          name: item.dish_name,
+          description: item.dish_description,
+          imageUrl: item.dish_image_url,
+          category: item.category,
+          difficulty: item.difficulty,
+          cookingTime: item.cooking_time,
+        },
+      })),
+    };
+  });
+
+  res.json({ success: true, data: history });
+}
+
+/**
  * GET /api/orders/:id
  * Get full order details by ID.
  */
