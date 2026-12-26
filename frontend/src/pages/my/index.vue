@@ -119,9 +119,7 @@ onShow(async () => {
   // 只在首次加载时显示占位，之后静默刷新，避免列表闪烁
   loading.value = historyOrders.value.length === 0
   try {
-    await userStore.ensureLoaded()
-    // 另一半可能刚改了昵称或头像
-    if (userStore.partner) await userStore.fetchCoupleSpace()
+    await userStore.refreshPartner()
     if (!userStore.isBound()) return
     const res = await getOrderHistory()
     if (res.success && res.data) {

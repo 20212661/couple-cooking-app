@@ -57,6 +57,7 @@ import type { OrderDetail, OrderHistoryItem } from '../../api/order'
 import OrderCard from '../../components/OrderCard.vue'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import { useUserStore } from '../../stores/user'
+import { usePolling } from '../../utils/polling'
 
 const userStore = useUserStore()
 
@@ -96,6 +97,18 @@ function goCreate() {
 
 // 每次切回来都刷新，这样能看到另一半的操作
 onShow(loadOrders)
+
+usePolling(async () => {
+  const res = await getCurrentOrder()
+  if (!res.success) return
+  const latest = res.data ?? null
+  if (latest?.orderId === currentOrder.value?.orderId) {
+    currentOrder.value = latest
+  } else {
+    // 新下了一单，或当前订单已结束，历史订单也要一起更新
+    await loadOrders()
+  }
+})
 
 onPullDownRefresh(async () => {
   await loadOrders()

@@ -54,6 +54,7 @@ defineEmits<{
 
 .mode-card {
   width: calc(50% - 10rpx);
+  box-sizing: border-box;
   background-color: #fff;
   border-radius: 20rpx;
   padding: 30rpx 20rpx;

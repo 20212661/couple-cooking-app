@@ -102,7 +102,16 @@
           class="dish-item"
         >
           <view class="dish-item-left">
-            <view class="dish-item-icon">
+            <image
+              v-if="item.dish.imageUrl"
+              class="dish-item-icon"
+              :src="resolveImageUrl(item.dish.imageUrl)"
+              mode="aspectFill"
+            />
+            <view
+              v-else
+              class="dish-item-icon"
+            >
               <text class="icon-text">{{ item.dish.name.slice(0, 1) }}</text>
             </view>
             <view class="dish-item-info">
@@ -242,7 +251,9 @@ import {
   submitOrder,
 } from '../../api/order'
 import type { OrderDetail } from '../../api/order'
+import { resolveImageUrl } from '../../api/request'
 import { useUserStore } from '../../stores/user'
+import { usePolling } from '../../utils/polling'
 import { partnerRequestTitle, roleModeForUser, roleModeTitle } from '../../utils/role'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import RoleStatusCard from '../../components/RoleStatusCard.vue'
@@ -271,6 +282,30 @@ onPullDownRefresh(async () => {
   uni.stopPullDownRefresh()
 })
 
+// 停留在本页时自动更新；已结束的订单不会再变
+usePolling(async () => {
+  if (!order.value || acting.value || ['completed', 'cancelled'].includes(order.value.status)) return
+  await fetchOrder()
+})
+
+/** 每次请求或更新订单时递增，只采用最新一次的结果，避免较慢的旧响应盖掉新状态 */
+let latestUpdate = 0
+
+function setOrder(data: OrderDetail) {
+  latestUpdate += 1
+  order.value = data
+}
+
+/** 获取最新订单，返回服务端给出的错误信息，成功时返回空字符串 */
+async function fetchOrder(): Promise<string> {
+  latestUpdate += 1
+  const current = latestUpdate
+  const [res] = await Promise.all([getOrderById(orderId.value), userStore.refreshPartner()])
+  if (!res.success || !res.data) return res.message || '加载订单失败'
+  if (current === latestUpdate) setOrder(res.data)
+  return ''
+}
+
 async function loadOrder() {
   if (!orderId.value) {
     error.value = '订单ID无效'
@@ -281,12 +316,7 @@ async function loadOrder() {
   loading.value = !order.value
   error.value = ''
   try {
-    const [res] = await Promise.all([getOrderById(orderId.value), userStore.ensureLoaded()])
-    if (res.success && res.data) {
-      order.value = res.data
-    } else {
-      error.value = res.message || '加载订单失败'
-    }
+    error.value = await fetchOrder()
   } catch {
     if (order.value) {
       uni.showToast({ title: '刷新失败', icon: 'none' })
@@ -369,10 +399,6 @@ async function runAction<T>(
   } finally {
     acting.value = false
   }
-}
-
-function setOrder(data: OrderDetail) {
-  order.value = data
 }
 
 const handleSubmit = () => runAction(() => submitOrder(orderId.value), '已提交', setOrder)
@@ -586,6 +612,7 @@ function goToCooking() {
 .dish-item-icon {
   width: 64rpx;
   height: 64rpx;
+  flex-shrink: 0;
   border-radius: 12rpx;
   background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
   display: flex;

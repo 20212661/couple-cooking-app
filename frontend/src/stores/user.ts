@@ -130,6 +130,12 @@ export const useUserStore = defineStore('user', () => {
     await pendingLoad
   }
 
+  /** 重新获取另一半的昵称和头像，对方可能刚刚改过 */
+  async function refreshPartner() {
+    if (profile.value && partner.value) await fetchCoupleSpace()
+    else await ensureLoaded()
+  }
+
   /**
    * Initialize user state — call on app launch.
    * 网络错误时返回 offline 并保留 token，只有登录态真正失效才清除。
@@ -172,6 +178,7 @@ export const useUserStore = defineStore('user', () => {
     saveProfile,
     fetchCoupleSpace,
     ensureLoaded,
+    refreshPartner,
     initUser,
     getRedirectPath,
   }

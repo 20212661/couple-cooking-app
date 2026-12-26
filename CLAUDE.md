@@ -107,4 +107,5 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`
 - 删除菜品只标记 `dishes.archived = 1`（历史订单会引用），查询可选菜品时要带 `archived = 0`
 - 图片先传到 `POST /api/uploads`，数据库只存返回的相对路径；前端显示时用 `resolveImageUrl` 拼上服务器地址
+- 需要及时看到另一半操作的页面用 `utils/polling.ts` 的 `usePolling` 定时刷新，只在页面可见时请求
 - 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`

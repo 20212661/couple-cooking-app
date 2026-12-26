@@ -388,9 +388,24 @@ function offerExistingOrder(orderId: number) {
   })
 }
 
+/** 有另一半时默认「我点TA做」 */
+async function applyDefaultMode() {
+  const defaultMode = () => (userStore.partner ? 'self_order_partner_cook' : 'self_order_self_cook')
+  const initial = defaultMode()
+  roleMode.value = initial
+  if (userStore.partner) return
+  // 对方可能刚刚加入，确认后再更新；用户已经自己选过就不动
+  try {
+    await userStore.refreshPartner()
+  } catch {
+    return
+  }
+  if (roleMode.value === initial) roleMode.value = defaultMode()
+}
+
 onLoad(() => {
   // 另一半还没加入时，默认自己做自己吃
-  roleMode.value = userStore.partner ? 'self_order_partner_cook' : 'self_order_self_cook'
+  applyDefaultMode()
 })
 </script>
 
