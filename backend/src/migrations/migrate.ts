@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type Database from 'better-sqlite3';
-import { seedDefaultDishes } from '../data/defaultDishes';
+import { backfillDefaultIngredients, seedDefaultDishes } from '../data/defaultDishes';
 import { getDb } from '../db';
 
 const MIGRATIONS_DIR = __dirname;
@@ -26,6 +26,7 @@ function backfillDefaultDishes(db: Database.Database): void {
 /** 需要代码逻辑的数据迁移，在全部 SQL 迁移之后执行，同样只执行一次 */
 const DATA_MIGRATIONS: { name: string; run: (db: Database.Database) => void }[] = [
   { name: 'data_001_backfill_default_dishes', run: backfillDefaultDishes },
+  { name: 'data_002_backfill_default_ingredients', run: backfillDefaultIngredients },
 ];
 
 export function runMigrations(): void {

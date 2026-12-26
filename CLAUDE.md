@@ -104,3 +104,5 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 服务端时间是 UTC 的 `YYYY-MM-DD HH:MM:SS`，iOS 无法直接解析，前端统一用 `utils/time.ts`
 - 组件自定义事件不要命名为 `tap`，小程序中会与原生 tap 重复触发
 - 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`
+- 删除菜品只标记 `dishes.archived = 1`（历史订单会引用），查询可选菜品时要带 `archived = 0`
+- 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`

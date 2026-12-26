@@ -11,6 +11,8 @@ import {
   toOrderSummary,
 } from '../models/order';
 import type { OrderRow, OrderStatus, RoleMode } from '../models/order';
+import { buildShoppingNames } from '../utils/ingredients';
+import type { Ingredient } from '../utils/ingredients';
 import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
 
 interface ItemInput {
@@ -82,7 +84,12 @@ function replaceOrderItems(
     db.prepare(`DELETE FROM ${table} WHERE order_id = ?`).run(orderId);
   }
 
-  const findDish = db.prepare('SELECT name FROM dishes WHERE dish_id = ? AND couple_space_id = ?');
+  const findDish = db.prepare(
+    'SELECT name FROM dishes WHERE dish_id = ? AND couple_space_id = ? AND archived = 0'
+  );
+  const findIngredients = db.prepare(
+    'SELECT name, amount FROM dish_ingredients WHERE dish_id = ? ORDER BY ingredient_id'
+  );
   const insertItem = db.prepare(
     'INSERT INTO order_items (order_id, dish_id, quantity, notes) VALUES (?, ?, ?, ?)'
   );
@@ -92,13 +99,24 @@ function replaceOrderItems(
      SELECT ?, dish_id, step_number, description FROM dish_steps WHERE dish_id = ? ORDER BY step_number`
   );
 
+  const shopping: { ingredients: Ingredient[]; quantity: number }[] = [];
   for (const item of items) {
     const dish = findDish.get(item.dish_id, coupleSpaceId) as { name: string } | undefined;
     if (!dish) throw new HttpError(400, '部分菜品不存在或不属于当前情侣空间');
 
     insertItem.run(orderId, item.dish_id, item.quantity, item.notes);
-    insertShoppingItem.run(orderId, `${dish.name}食材`);
     copySteps.run(orderId, item.dish_id);
+
+    const ingredients = findIngredients.all(item.dish_id) as Ingredient[];
+    shopping.push({
+      // 没有登记食材的菜，用一条占位提醒
+      ingredients: ingredients.length > 0 ? ingredients : [{ name: `${dish.name}食材`, amount: '' }],
+      quantity: item.quantity,
+    });
+  }
+
+  for (const name of buildShoppingNames(shopping)) {
+    insertShoppingItem.run(orderId, name);
   }
 }
 

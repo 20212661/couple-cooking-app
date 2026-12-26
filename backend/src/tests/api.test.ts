@@ -84,6 +84,7 @@ test('每个新建的情侣空间都有带步骤的默认菜品', async () => {
     for (const id of dishIds) {
       const detail = await call(a.token, 'GET', `/dishes/${id}`);
       assert.ok(detail.data.steps.length > 0, `${detail.data.name} 没有步骤`);
+      assert.ok(detail.data.ingredients.length > 0, `${detail.data.name} 没有食材`);
     }
   }
 });
@@ -99,7 +100,7 @@ test('完整流程：下单 → 提交 → 确认 → 买菜 → 做饭 → 完�
     });
     assert.equal(updated.status, 200);
     assert.equal(updated.data.items.length, 2);
-    assert.equal(updated.data.shoppingItems.length, 2);
+    assert.ok(updated.data.shoppingItems.length > 0);
   }
 
   assert.equal((await call(a.token, 'POST', `/orders/${orderId}/submit`)).data.status, 'pending_confirm');
@@ -264,6 +265,106 @@ test('另一半未加入时不能选择需要对方的模式', async () => {
   await call(token, 'POST', '/couple/create');
   assert.equal((await call(token, 'POST', '/orders', { role_mode: 'self_order_partner_cook' })).status, 400);
   assert.equal((await call(token, 'POST', '/orders', { role_mode: 'self_order_self_cook' })).status, 201);
+});
+
+const NEW_DISH = {
+  name: '可乐鸡翅',
+  description: '甜甜的',
+  category: '荤菜',
+  difficulty: '简单',
+  cookingTime: 30,
+  ingredients: [{ name: '鸡翅', amount: '8个' }, { name: '可乐', amount: '1罐' }],
+  steps: [{ description: '鸡翅划刀焯水', durationMinutes: 5 }, { description: '倒入可乐焖煮收汁', durationMinutes: 25 }],
+};
+
+test('自定义菜品：新增、修改、删除，删除后历史订单仍可查看', async () => {
+  const { a, b } = await createCouple();
+  const created = await call(a.token, 'POST', '/dishes', NEW_DISH);
+  assert.equal(created.status, 201, created.message);
+  const { dishId } = created.data;
+  assert.deepEqual(created.data.ingredients, NEW_DISH.ingredients);
+  assert.deepEqual(created.data.steps.map((s: { stepNumber: number }) => s.stepNumber), [1, 2]);
+  assert.equal((await call(b.token, 'POST', '/dishes', NEW_DISH)).status, 400, '同名应被拒绝');
+
+  // 另一半也可以编辑；保存时不改名不算重名
+  const updated = await call(b.token, 'PUT', `/dishes/${dishId}`, {
+    ...NEW_DISH, cookingTime: 40, steps: [{ description: '直接炖' }], ingredients: [],
+  });
+  assert.equal(updated.data.cookingTime, 40);
+  assert.equal(updated.data.steps.length, 1);
+  assert.deepEqual(updated.data.ingredients, []);
+
+  const orderId = await createOrder(a.token, 'together', [dishId]);
+  assert.equal((await call(a.token, 'DELETE', `/dishes/${dishId}`)).status, 400, '草稿中的菜不能删除');
+  for (const action of ['submit', 'confirm', 'start-cooking', 'complete']) {
+    await call(a.token, 'POST', `/orders/${orderId}/${action}`);
+  }
+
+  assert.equal((await call(a.token, 'DELETE', `/dishes/${dishId}`)).status, 200);
+  assert.equal((await call(a.token, 'GET', `/dishes/${dishId}`)).status, 404);
+  const list = await call(a.token, 'GET', '/dishes');
+  assert.ok(!list.data.some((d: { dishId: number }) => d.dishId === dishId));
+  assert.equal(
+    (await call(a.token, 'POST', '/orders', { role_mode: 'together', items: [{ dish_id: dishId, quantity: 1 }] })).status,
+    400,
+  );
+  assert.equal((await call(a.token, 'GET', '/orders/history')).data[0].items[0].dish.name, '可乐鸡翅');
+  assert.equal((await call(a.token, 'POST', '/dishes', NEW_DISH)).status, 201, '删除后可以重新使用菜名');
+});
+
+test('自定义菜品：校验输入，且不能改动其他空间的菜', async () => {
+  const { a, dishIds } = await createCouple();
+  const outsider = await createCouple();
+  for (const bad of [
+    { name: '  ' },
+    { name: 'x'.repeat(31) },
+    { category: '甜品' },
+    { difficulty: undefined },
+    { cookingTime: -1 },
+    { cookingTime: '30' },
+    { ingredients: [{ name: '' }] },
+    { ingredients: 'abc' },
+    { steps: [null] },
+  ]) {
+    const res = await call(a.token, 'POST', '/dishes', { ...NEW_DISH, ...bad });
+    assert.equal(res.status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await call(outsider.a.token, 'PUT', `/dishes/${dishIds[0]}`, NEW_DISH)).status, 404);
+  assert.equal((await call(outsider.a.token, 'DELETE', `/dishes/${dishIds[0]}`)).status, 404);
+});
+
+test('购物清单按食材合并，并乘以份数', async () => {
+  const { a } = await createCouple();
+  const { data: dishes } = await call(a.token, 'GET', '/dishes');
+  const idOf = (name: string) => dishes.find((d: { name: string }) => d.name === name).dishId;
+  const plain = await call(a.token, 'POST', '/dishes', { ...NEW_DISH, ingredients: [] });
+
+  const order = await call(a.token, 'POST', '/orders', {
+    role_mode: 'together',
+    items: [
+      { dish_id: idOf('番茄炒蛋'), quantity: 2 }, // 番茄 2个、鸡蛋 3个
+      { dish_id: idOf('番茄蛋花汤'), quantity: 1 }, // 番茄 1个、鸡蛋 2个
+      { dish_id: plain.data.dishId, quantity: 1 },
+    ],
+  });
+  assert.deepEqual(
+    order.data.shoppingItems.map((i: { name: string }) => i.name),
+    ['番茄 5个', '鸡蛋 8个', '盐 适量', '糖 适量', '可乐鸡翅食材'],
+  );
+});
+
+test('食材用量合并规则', async () => {
+  const { buildShoppingNames } = await import('../utils/ingredients');
+  const names = (...rows: [string, string, number][]) =>
+    buildShoppingNames(rows.map(([name, amount, quantity]) => ({ ingredients: [{ name, amount }], quantity })));
+
+  assert.deepEqual(names(['油', '0.1斤', 1], ['油', '0.2斤', 1]), ['油 0.3斤']);
+  assert.deepEqual(names(['姜', '3片', 2], ['姜', '20克', 1]), ['姜 6片 + 20克']);
+  assert.deepEqual(names(['葱', '适量', 3], ['葱', '1根', 1]), ['葱 1根']);
+  assert.deepEqual(names(['辣椒', '1-2个', 2]), ['辣椒 1-2个×2']);
+  assert.deepEqual(names(['蒜', '1-2瓣', 1], ['蒜', '1-2瓣', 1]), ['蒜 1-2瓣 + 1-2瓣']);
+  assert.deepEqual(names(['米', '1/2杯', 1]), ['米 1/2杯']);
+  assert.deepEqual(names(['酱油', '', 2]), ['酱油']);
 });
 
 test('不能访问其他情侣空间的数据', async () => {

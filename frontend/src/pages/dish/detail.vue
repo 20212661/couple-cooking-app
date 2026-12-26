@@ -49,6 +49,22 @@
         <text class="description">{{ dish.description }}</text>
       </view>
 
+      <!-- Ingredients -->
+      <view
+        v-if="dish.ingredients.length"
+        class="section"
+      >
+        <text class="section-title">食材</text>
+        <view
+          v-for="(item, index) in dish.ingredients"
+          :key="index"
+          class="ingredient-row"
+        >
+          <text class="ingredient-name">{{ item.name }}</text>
+          <text class="ingredient-amount">{{ item.amount }}</text>
+        </view>
+      </view>
+
       <!-- Cooking Steps -->
       <view
         v-if="dish.steps && dish.steps.length"
@@ -75,6 +91,21 @@
             </view>
           </view>
         </view>
+      </view>
+
+      <view class="manage-links">
+        <text
+          class="manage-link"
+          @tap="goEdit"
+        >
+          编辑这道菜
+        </text>
+        <text
+          class="manage-link"
+          @tap="handleDelete"
+        >
+          删除
+        </text>
       </view>
     </template>
 
@@ -119,8 +150,8 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import { getDishDetail } from '../../api/dish'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { deleteDish, getDishDetail } from '../../api/dish'
 import type { DishDetail } from '../../api/dish'
 import { getCurrentOrder, createOrder, updateOrderItems } from '../../api/order'
 import { useUserStore } from '../../stores/user'
@@ -144,7 +175,7 @@ const difficultyIcon = computed(() => {
 })
 
 async function fetchDish(id: number) {
-  loading.value = true
+  loading.value = !dish.value
   try {
     const res = await getDishDetail(id)
     if (res.success && res.data) {
@@ -223,8 +254,40 @@ onLoad((options) => {
     return
   }
   dishId.value = id
-  fetchDish(id)
 })
+
+// 编辑后返回时也要刷新
+onShow(() => {
+  if (dishId.value) fetchDish(dishId.value)
+})
+
+function goEdit() {
+  uni.navigateTo({ url: `/pages/dish/edit?id=${dishId.value}` })
+}
+
+function handleDelete() {
+  uni.showModal({
+    title: '删除菜品',
+    content: '删除后菜单里不再显示，历史订单不受影响。确定删除吗？',
+    confirmText: '删除',
+    success(res) {
+      if (res.confirm) removeDish()
+    },
+  })
+}
+
+async function removeDish() {
+  try {
+    const res = await deleteDish(dishId.value)
+    if (res.success) {
+      uni.navigateBack()
+    } else {
+      uni.showToast({ title: res.message || '删除失败', icon: 'none' })
+    }
+  } catch {
+    uni.showToast({ title: '网络错误', icon: 'none' })
+  }
+}
 </script>
 
 <style scoped>
@@ -385,6 +448,35 @@ onLoad((options) => {
 }
 
 /* Bottom Bar */
+.ingredient-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.ingredient-name {
+  font-size: 28rpx;
+  color: #333;
+}
+
+.ingredient-amount {
+  font-size: 28rpx;
+  color: #999;
+}
+
+.manage-links {
+  display: flex;
+  justify-content: center;
+  gap: 60rpx;
+  padding: 30rpx 0 50rpx;
+}
+
+.manage-link {
+  font-size: 26rpx;
+  color: #999;
+}
+
 .bottom-bar {
   position: fixed;
   bottom: 0;

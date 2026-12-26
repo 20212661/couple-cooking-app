@@ -6,6 +6,8 @@ interface DefaultDish {
   category: string;
   difficulty: string;
   cookingTime: number;
+  /** [食材, 用量] */
+  ingredients: [string, string][];
   /** [步骤描述, 预计分钟数] */
   steps: [string, number][];
 }
@@ -18,6 +20,12 @@ export const DEFAULT_DISHES: DefaultDish[] = [
     category: '荤菜',
     difficulty: '简单',
     cookingTime: 15,
+    ingredients: [
+      ['番茄', '2个'],
+      ['鸡蛋', '3个'],
+      ['盐', '适量'],
+      ['糖', '适量'],
+    ],
     steps: [
       ['番茄洗净切块，鸡蛋打散加少许盐搅匀', 3],
       ['热锅下油，倒入蛋液翻炒至凝固盛出', 2],
@@ -31,6 +39,17 @@ export const DEFAULT_DISHES: DefaultDish[] = [
     category: '荤菜',
     difficulty: '中等',
     cookingTime: 45,
+    ingredients: [
+      ['排骨', '500克'],
+      ['冰糖', '20克'],
+      ['葱', '适量'],
+      ['姜', '适量'],
+      ['蒜', '适量'],
+      ['八角', '2个'],
+      ['生抽', '适量'],
+      ['老抽', '适量'],
+      ['料酒', '适量'],
+    ],
     steps: [
       ['排骨冷水下锅焯水，撇去浮沫捞出沥干', 5],
       ['锅中放油加冰糖小火炒至焦糖色', 5],
@@ -45,6 +64,11 @@ export const DEFAULT_DISHES: DefaultDish[] = [
     category: '素菜',
     difficulty: '简单',
     cookingTime: 10,
+    ingredients: [
+      ['西兰花', '1颗'],
+      ['蒜', '适量'],
+      ['盐', '适量'],
+    ],
     steps: [
       ['西兰花掰成小朵，清水浸泡10分钟洗净', 10],
       ['烧开水加少许盐和油，焯烫西兰花1分钟捞出', 2],
@@ -58,6 +82,11 @@ export const DEFAULT_DISHES: DefaultDish[] = [
     category: '汤',
     difficulty: '简单',
     cookingTime: 15,
+    ingredients: [
+      ['番茄', '1个'],
+      ['鸡蛋', '2个'],
+      ['盐', '适量'],
+    ],
     steps: [
       ['番茄洗净切小块，鸡蛋打散', 3],
       ['热锅少油，放入番茄炒出汁水', 4],
@@ -71,6 +100,17 @@ export const DEFAULT_DISHES: DefaultDish[] = [
     category: '荤菜',
     difficulty: '中等',
     cookingTime: 30,
+    ingredients: [
+      ['鸡胸肉', '300克'],
+      ['花生米', '50克'],
+      ['干辣椒', '适量'],
+      ['花椒', '适量'],
+      ['料酒', '适量'],
+      ['淀粉', '适量'],
+      ['醋', '适量'],
+      ['生抽', '适量'],
+      ['糖', '适量'],
+    ],
     steps: [
       ['鸡胸肉切丁，加料酒、淀粉、盐腌制15分钟', 15],
       ['调碗汁：醋、酱油、糖、淀粉、水混合', 2],
@@ -85,6 +125,11 @@ export const DEFAULT_DISHES: DefaultDish[] = [
     category: '素菜',
     difficulty: '简单',
     cookingTime: 8,
+    ingredients: [
+      ['空心菜', '1把'],
+      ['蒜', '适量'],
+      ['盐', '适量'],
+    ],
     steps: [
       ['空心菜择洗干净切段，梗叶分开，蒜切末', 4],
       ['热锅下油，放入一半蒜末爆香', 1],
@@ -98,6 +143,13 @@ export const DEFAULT_DISHES: DefaultDish[] = [
     category: '汤',
     difficulty: '简单',
     cookingTime: 10,
+    ingredients: [
+      ['紫菜', '10克'],
+      ['鸡蛋', '1个'],
+      ['葱', '适量'],
+      ['香油', '适量'],
+      ['盐', '适量'],
+    ],
     steps: [
       ['紫菜撕碎，鸡蛋打散，葱切葱花', 2],
       ['锅中加水煮开，放入紫菜煮1分钟', 5],
@@ -111,6 +163,13 @@ export const DEFAULT_DISHES: DefaultDish[] = [
     category: '主食',
     difficulty: '简单',
     cookingTime: 10,
+    ingredients: [
+      ['米饭', '2碗'],
+      ['鸡蛋', '2个'],
+      ['葱', '适量'],
+      ['盐', '适量'],
+      ['生抽', '适量'],
+    ],
     steps: [
       ['隔夜米饭拨散，鸡蛋打散，葱切葱花', 2],
       ['热锅多放油，倒入蛋液快速翻炒成碎块', 2],
@@ -137,8 +196,27 @@ export function seedDefaultDishes(db: Database.Database, coupleSpaceId: number, 
     const { lastInsertRowid } = insertDish.run(
       coupleSpaceId, dish.name, dish.description, dish.category, dish.difficulty, dish.cookingTime, createdBy
     );
+    insertIngredients(db, Number(lastInsertRowid), dish.ingredients);
     dish.steps.forEach(([description, minutes], index) => {
       insertStep.run(lastInsertRowid, index + 1, description, minutes);
     });
+  }
+}
+
+function insertIngredients(db: Database.Database, dishId: number, ingredients: [string, string][]): void {
+  const insert = db.prepare('INSERT INTO dish_ingredients (dish_id, name, amount) VALUES (?, ?, ?)');
+  for (const [name, amount] of ingredients) insert.run(dishId, name, amount);
+}
+
+/** 为食材功能上线前写入的默认菜品补上食材 */
+export function backfillDefaultIngredients(db: Database.Database): void {
+  const findDishes = db.prepare(
+    `SELECT dish_id FROM dishes d WHERE name = ?
+     AND NOT EXISTS (SELECT 1 FROM dish_ingredients i WHERE i.dish_id = d.dish_id)`
+  );
+  for (const dish of DEFAULT_DISHES) {
+    for (const row of findDishes.all(dish.name) as { dish_id: number }[]) {
+      insertIngredients(db, row.dish_id, dish.ingredients);
+    }
   }
 }

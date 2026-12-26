@@ -40,7 +40,7 @@
         class="category-tabs"
       >
         <view
-          v-for="cat in categories"
+          v-for="cat in CATEGORY_TABS"
           :key="cat"
           class="cat-tab"
           :class="{ active: activeCategory === cat }"
@@ -253,6 +253,7 @@ import { getDishes } from '../../api/dish'
 import type { DishItem } from '../../api/dish'
 import { createOrder } from '../../api/order'
 import { useUserStore } from '../../stores/user'
+import { CATEGORY_TABS } from '../../utils/dish'
 import { ROLE_MODES } from '../../utils/role'
 
 interface SelectedDish {
@@ -272,8 +273,6 @@ const loadingDishes = ref(false)
 const submitting = ref(false)
 const showReview = ref(false)
 const activeCategory = ref('全部')
-
-const categories = ['全部', '荤菜', '素菜', '汤', '主食']
 
 const selectedDishes = ref<SelectedDish[]>([])
 

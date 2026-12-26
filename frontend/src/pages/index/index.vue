@@ -2,8 +2,16 @@
   <view class="page">
     <!-- Header -->
     <view class="header">
-      <text class="title">今日菜单</text>
-      <text class="subtitle">选一道菜，开始今天的美食之旅</text>
+      <view class="header-text">
+        <text class="title">今日菜单</text>
+        <text class="subtitle">选一道菜，开始今天的美食之旅</text>
+      </view>
+      <view
+        class="add-dish"
+        @tap="goAddDish"
+      >
+        <text class="add-dish-text">+ 加菜</text>
+      </view>
     </view>
 
     <!-- Category Tabs -->
@@ -12,7 +20,7 @@
       class="category-tabs"
     >
       <view
-        v-for="cat in categories"
+        v-for="cat in CATEGORY_TABS"
         :key="cat"
         class="tab-item"
         :class="{ active: activeCategory === cat }"
@@ -92,10 +100,10 @@ import type { DishItem } from '../../api/dish'
 import DishCard from '../../components/DishCard.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import { useUserStore } from '../../stores/user'
+import { CATEGORY_TABS } from '../../utils/dish'
 
 const userStore = useUserStore()
 
-const categories = ['全部', '荤菜', '素菜', '汤', '主食']
 const activeCategory = ref('全部')
 const dishes = ref<DishItem[]>([])
 const loading = ref(false)
@@ -114,7 +122,7 @@ async function fetchDishes() {
     const res = await getDishes(activeCategory.value)
     if (requestId !== latestRequest) return
     dishes.value = res.data ?? []
-    emptyText.value = res.success ? '这个分类还没有菜品' : res.message || '加载失败'
+    emptyText.value = res.success ? '还没有菜品，点右上角「加菜」添加吧' : res.message || '加载失败'
   } catch {
     if (requestId !== latestRequest) return
     emptyText.value = '加载失败，请下拉重试'
@@ -142,6 +150,10 @@ function goDetail(dishId: number) {
   uni.navigateTo({ url: `/pages/dish/detail?id=${dishId}` })
 }
 
+function goAddDish() {
+  uni.navigateTo({ url: '/pages/dish/edit' })
+}
+
 function goCreateOrder() {
   uni.navigateTo({ url: '/pages/order/create' })
 }
@@ -161,6 +173,8 @@ onShow(() => {
 }
 
 .header {
+  display: flex;
+  align-items: center;
   padding: 30rpx;
   background-color: #fff;
   margin-bottom: 2rpx;
@@ -178,6 +192,22 @@ onShow(() => {
   font-size: 26rpx;
   color: #999;
   display: block;
+}
+
+.header-text {
+  flex: 1;
+}
+
+.add-dish {
+  flex-shrink: 0;
+  padding: 12rpx 28rpx;
+  border: 2rpx solid #ff6b81;
+  border-radius: 32rpx;
+}
+
+.add-dish-text {
+  font-size: 26rpx;
+  color: #ff6b81;
 }
 
 .category-tabs {
