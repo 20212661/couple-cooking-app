@@ -103,6 +103,7 @@ import {
 import type { ShoppingItemData } from '../../api/shopping'
 import ShoppingItem from '../../components/ShoppingItem.vue'
 import EmptyState from '../../components/EmptyState.vue'
+import { usePolling } from '../../utils/polling'
 
 const orderId = ref<number>(0)
 const items = ref<ShoppingItemData[]>([])
@@ -142,6 +143,24 @@ async function loadItems() {
   }
 }
 
+/** 本页每次修改成功后递增，用来丢弃修改之前发出、之后才返回的刷新结果 */
+let localChanges = 0
+
+usePolling(async () => {
+  if (loading.value || error.value) return
+  const changesBefore = localChanges
+  const res = await getShoppingList(orderId.value)
+  if (res.success && res.data && changesBefore === localChanges) items.value = res.data
+})
+
+/** 用服务端返回的最新内容更新一项；刷新可能已经先拿到了新增的项，不能重复添加 */
+function applyItem(updated: ShoppingItemData) {
+  localChanges += 1
+  const idx = items.value.findIndex((i) => i.itemId === updated.itemId)
+  if (idx === -1) items.value.push(updated)
+  else items.value[idx] = updated
+}
+
 const checkedCount = computed(() => items.value.filter((i) => i.checked).length)
 const progressPercent = computed(() =>
   items.value.length === 0 ? 0 : Math.round((checkedCount.value / items.value.length) * 100)
@@ -152,8 +171,7 @@ async function handleToggle(item: ShoppingItemData) {
   try {
     const res = await checkShoppingItem(item.itemId, !item.checked)
     if (res.success && res.data) {
-      const idx = items.value.findIndex((i) => i.itemId === item.itemId)
-      if (idx !== -1) items.value[idx] = res.data
+      applyItem(res.data)
     } else {
       uni.showToast({ title: res.message || '操作失败', icon: 'none' })
     }
@@ -166,6 +184,7 @@ async function handleDelete(item: ShoppingItemData) {
   try {
     const res = await deleteShoppingItem(item.itemId)
     if (res.success) {
+      localChanges += 1
       items.value = items.value.filter((i) => i.itemId !== item.itemId)
       uni.showToast({ title: '已删除', icon: 'success' })
     } else {
@@ -180,8 +199,7 @@ async function handleEdit(item: ShoppingItemData, name: string) {
   try {
     const res = await updateShoppingItem(item.itemId, name)
     if (res.success && res.data) {
-      const idx = items.value.findIndex((i) => i.itemId === item.itemId)
-      if (idx !== -1) items.value[idx] = res.data
+      applyItem(res.data)
       uni.showToast({ title: '已更新', icon: 'success' })
     } else {
       uni.showToast({ title: res.message || '更新失败', icon: 'none' })
@@ -197,7 +215,7 @@ async function handleAdd() {
   try {
     const res = await addShoppingItem(orderId.value, name)
     if (res.success && res.data) {
-      items.value.push(res.data)
+      applyItem(res.data)
       newItemName.value = ''
     } else {
       uni.showToast({ title: res.message || '添加失败', icon: 'none' })

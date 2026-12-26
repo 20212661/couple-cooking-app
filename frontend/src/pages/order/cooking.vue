@@ -40,10 +40,10 @@
           />
         </view>
         <text
-          v-if="progress.allDone"
+          v-if="doneText"
           class="progress-done"
         >
-          全部完成啦！真棒！
+          {{ doneText }}
         </text>
       </view>
 
@@ -78,7 +78,7 @@
 
       <!-- Complete Button -->
       <view
-        v-if="progress.allDone"
+        v-if="progress.allDone && orderStatus === 'cooking'"
         class="complete-bar"
       >
         <view
@@ -100,6 +100,7 @@ import type { DishStepsGroup } from '../../api/cooking'
 import { completeOrder } from '../../api/order'
 import CookingStepItem from '../../components/CookingStepItem.vue'
 import EmptyState from '../../components/EmptyState.vue'
+import { usePolling } from '../../utils/polling'
 import type { CookingStepData } from '../../api/cooking'
 
 const orderId = ref<number>(0)
@@ -125,6 +126,12 @@ const progress = computed(() => {
 const progressPercent = computed(() =>
   progress.value.total === 0 ? 0 : Math.round((progress.value.completed / progress.value.total) * 100)
 )
+
+const doneText = computed(() => {
+  if (orderStatus.value === 'completed') return '这餐已完成，好吃！'
+  if (orderStatus.value === 'cancelled') return '订单已取消'
+  return progress.value.allDone ? '全部完成啦！真棒！' : ''
+})
 
 onLoad((options) => {
   if (options?.id) {
@@ -159,10 +166,25 @@ async function loadSteps() {
   }
 }
 
+/** 本页每次修改成功后递增，用来丢弃修改之前发出、之后才返回的刷新结果 */
+let localChanges = 0
+
+usePolling(async () => {
+  // 已结束的订单不会再变
+  if (loading.value || error.value || orderStatus.value !== 'cooking') return
+  const changesBefore = localChanges
+  const res = await getCookingSteps(orderId.value)
+  if (res.success && res.data && changesBefore === localChanges) {
+    dishes.value = res.data.dishes
+    orderStatus.value = res.data.status
+  }
+})
+
 async function handleToggle(step: CookingStepData) {
   try {
     const res = await checkCookingStep(step.stepId, !step.checked)
     if (res.success && res.data) {
+      localChanges += 1
       // Update the step in local state
       for (const dish of dishes.value) {
         const idx = dish.steps.findIndex((s) => s.stepId === step.stepId)
@@ -193,6 +215,8 @@ async function handleComplete() {
   try {
     const res = await completeOrder(orderId.value)
     if (res.success) {
+      localChanges += 1
+      orderStatus.value = 'completed'
       uni.showToast({ title: '订单已完成！', icon: 'success' })
       setTimeout(() => {
         // 本页从订单详情进入，返回即可（详情会在 onShow 中刷新），避免页面栈里出现两个详情
