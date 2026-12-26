@@ -20,12 +20,7 @@
 </template>
 
 <script setup lang="ts">
-interface RoleMode {
-  value: string
-  icon: string
-  title: string
-  desc: string
-}
+import { ROLE_MODES as modes } from '../utils/role'
 
 defineProps<{
   modelValue: string
@@ -34,33 +29,6 @@ defineProps<{
 defineEmits<{
   'update:modelValue': [value: string]
 }>()
-
-const modes: RoleMode[] = [
-  {
-    value: 'self_order_partner_cook',
-    icon: '🍽️',
-    title: '我点TA做',
-    desc: '我来点菜，TA来做饭',
-  },
-  {
-    value: 'partner_order_self_cook',
-    icon: '👨‍🍳',
-    title: 'TA点我做',
-    desc: 'TA来点菜，我来做饭',
-  },
-  {
-    value: 'together',
-    icon: '🤝',
-    title: '一起做',
-    desc: '一起商量，一起动手',
-  },
-  {
-    value: 'self_order_self_cook',
-    icon: '🙋',
-    title: '自己做自己吃',
-    desc: '自己搞定一切',
-  },
-]
 </script>
 
 <style scoped>

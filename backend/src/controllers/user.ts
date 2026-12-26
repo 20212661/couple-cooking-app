@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
+import { HttpError, requireUserId, sendData } from '../utils/http';
 
 interface UserRow {
   user_id: number;
@@ -9,29 +10,21 @@ interface UserRow {
   created_at: string;
 }
 
+/**
+ * GET /api/user/profile
+ */
 export function getProfile(req: Request, res: Response): void {
-  const userId = req.user?.userId;
-  if (!userId) {
-    res.status(401).json({ success: false, message: '未认证' });
-    return;
-  }
+  const userId = requireUserId(req);
+  const user = getDb().prepare('SELECT * FROM users WHERE user_id = ?').get(userId) as UserRow | undefined;
 
-  const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE user_id = ?').get(userId) as UserRow | undefined;
+  // 令牌有效但用户已不存在（例如重建了数据库）：返回 401 让前端重新登录
+  if (!user) throw new HttpError(401, '用户不存在，请重新登录');
 
-  if (!user) {
-    res.status(404).json({ success: false, message: '用户不存在' });
-    return;
-  }
-
-  res.json({
-    success: true,
-    data: {
-      userId: user.user_id,
-      openid: user.openid,
-      nickname: user.nickname,
-      avatarUrl: user.avatar_url,
-      createdAt: user.created_at,
-    },
+  sendData(res, {
+    userId: user.user_id,
+    openid: user.openid,
+    nickname: user.nickname,
+    avatarUrl: user.avatar_url,
+    createdAt: user.created_at,
   });
 }

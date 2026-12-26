@@ -41,15 +41,30 @@
 ```bash
 npm run typecheck    # TypeScript 类型检查
 npm run lint         # ESLint 检查
-npm run build        # 构建验证
+npm run build        # 构建验证（微信小程序，等同 build:mp-weixin）
+npm run build:h5     # H5 构建
 ```
 
 ### 后端 (backend/)
 ```bash
 npm run typecheck    # TypeScript 类型检查
 npm run lint         # ESLint 检查
-npm test             # 运行测试
+npm test             # 运行接口测试（使用临时数据库，不影响本地数据）
+npm run build        # 编译到 dist/，并复制迁移 SQL
 ```
+
+## 环境变量
+
+后端（开发时均可不设；`NODE_ENV=production` 时标 * 的缺失会拒绝启动）：
+
+| 变量 | 说明 |
+| --- | --- |
+| `JWT_SECRET` * | 令牌签名密钥 |
+| `WX_APPID` * / `WX_SECRET` * | 微信小程序凭证。未设置时为开发模式，登录 code 直接当作 openid |
+| `DB_PATH` | SQLite 文件路径，默认 `backend/data/app.db` |
+| `PORT` | 监听端口，默认 3000 |
+
+前端：`VITE_API_BASE_URL`，见 `frontend/.env.example`。
 
 ## 代码规范
 
@@ -82,3 +97,10 @@ npm test             # 运行测试
 ## Codebase Patterns
 
 （Ralph 迭代过程中会自动积累模式记录到这里）
+
+- 后端控制器用 `throw new HttpError(status, message)` 返回业务错误，由全局 `errorHandler` 统一格式化；成功用 `sendData`
+- 微信 `wx.request` 不支持 PATCH：更新类接口需要同时注册 PUT，前端统一用 PUT
+- `orders.role_mode` 以订单创建者的视角存储，前端展示必须经过 `utils/role.ts` 换算成当前用户视角
+- 服务端时间是 UTC 的 `YYYY-MM-DD HH:MM:SS`，iOS 无法直接解析，前端统一用 `utils/time.ts`
+- 组件自定义事件不要命名为 `tap`，小程序中会与原生 tap 重复触发
+- 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`

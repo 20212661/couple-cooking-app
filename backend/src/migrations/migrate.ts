@@ -1,5 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import type Database from 'better-sqlite3';
+import { seedDefaultDishes } from '../data/defaultDishes';
 import { getDb } from '../db';
 
 const MIGRATIONS_DIR = __dirname;
@@ -9,6 +11,22 @@ interface MigrationRecord {
   filename: string;
   applied_at: string;
 }
+
+/** 为已有的情侣空间补齐默认菜品（新空间在创建时写入） */
+function backfillDefaultDishes(db: Database.Database): void {
+  const spaces = db.prepare('SELECT couple_space_id, user1_id FROM couple_spaces').all() as {
+    couple_space_id: number;
+    user1_id: number;
+  }[];
+  for (const space of spaces) {
+    seedDefaultDishes(db, space.couple_space_id, space.user1_id);
+  }
+}
+
+/** 需要代码逻辑的数据迁移，在全部 SQL 迁移之后执行，同样只执行一次 */
+const DATA_MIGRATIONS: { name: string; run: (db: Database.Database) => void }[] = [
+  { name: 'data_001_backfill_default_dishes', run: backfillDefaultDishes },
+];
 
 export function runMigrations(): void {
   const db = getDb();
@@ -34,22 +52,22 @@ export function runMigrations(): void {
 
   const insertMigration = db.prepare('INSERT INTO _migrations (filename) VALUES (?)');
 
-  for (const file of files) {
-    if (appliedSet.has(file)) {
-      continue;
-    }
-
-    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf-8');
-    console.log(`Running migration: ${file}`);
+  const apply = (name: string, run: () => void) => {
+    if (appliedSet.has(name)) return;
 
     // Run each migration in a transaction
-    const runInTransaction = db.transaction(() => {
-      db.exec(sql);
-      insertMigration.run(file);
-    });
-    runInTransaction();
+    db.transaction(() => {
+      run();
+      insertMigration.run(name);
+    })();
+    console.log(`Migration applied: ${name}`);
+  };
 
-    console.log(`Migration applied: ${file}`);
+  for (const file of files) {
+    apply(file, () => db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf-8')));
+  }
+  for (const migration of DATA_MIGRATIONS) {
+    apply(migration.name, () => migration.run(db));
   }
 
   console.log('All migrations completed.');

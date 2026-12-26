@@ -9,7 +9,8 @@
     {
       "path": "pages/order/index",
       "style": {
-        "navigationBarTitleText": "订单"
+        "navigationBarTitleText": "订单",
+        "enablePullDownRefresh": true
       }
     },
     {
@@ -46,7 +47,8 @@
     {
       "path": "pages/order/detail",
       "style": {
-        "navigationBarTitleText": "订单详情"
+        "navigationBarTitleText": "订单详情",
+        "enablePullDownRefresh": true
       }
     },
     {

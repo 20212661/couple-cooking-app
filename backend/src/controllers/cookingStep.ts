@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
+import { findOrder } from '../models/order';
+import { HttpError, parseIdParam, requireCoupleSpace, sendData } from '../utils/http';
 
 interface CookingStepRow {
   step_id: number;
@@ -11,10 +13,14 @@ interface CookingStepRow {
   checked_at: string | null;
 }
 
-interface OrderRow {
-  order_id: number;
-  couple_space_id: number;
-  status: string;
+function toCookingStep(step: CookingStepRow) {
+  return {
+    stepId: step.step_id,
+    stepNumber: step.step_number,
+    description: step.description,
+    checked: step.checked === 1,
+    checkedAt: step.checked_at,
+  };
 }
 
 /**
@@ -22,169 +28,82 @@ interface OrderRow {
  * Return all cooking steps for an order, grouped by dish, sorted by step_number.
  */
 export function getCookingSteps(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
-
+  const { coupleSpaceId } = requireCoupleSpace(req);
   const db = getDb();
+  const order = findOrder(db, parseIdParam(req, '订单'), coupleSpaceId);
 
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
-  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
-
-  if (!order) {
-    res.status(404).json({ success: false, message: '订单不存在' });
-    return;
-  }
-
-  // Fetch cooking steps with dish names
   const steps = db.prepare(
-    `SELECT cs.*, d.name as dish_name
+    `SELECT cs.*, d.name AS dish_name
      FROM order_cooking_steps cs
      JOIN dishes d ON cs.dish_id = d.dish_id
      WHERE cs.order_id = ?
      ORDER BY cs.dish_id, cs.step_number`
-  ).all(orderId) as (CookingStepRow & { dish_name: string })[];
+  ).all(order.order_id) as (CookingStepRow & { dish_name: string })[];
 
-  // Group by dish
-  const dishMap = new Map<number, { dishId: number; dishName: string; steps: CookingStepRow[] }>();
+  const dishes = new Map<
+    number,
+    { dishId: number; dishName: string; steps: ReturnType<typeof toCookingStep>[] }
+  >();
   for (const step of steps) {
-    let group = dishMap.get(step.dish_id);
+    let group = dishes.get(step.dish_id);
     if (!group) {
       group = { dishId: step.dish_id, dishName: step.dish_name, steps: [] };
-      dishMap.set(step.dish_id, group);
+      dishes.set(step.dish_id, group);
     }
-    group.steps.push(step);
+    group.steps.push(toCookingStep(step));
   }
 
-  const dishes = [...dishMap.values()];
-
-  // Calculate progress
-  const totalSteps = steps.length;
-  const completedSteps = steps.filter((s) => s.checked === 1).length;
-
-  res.json({
-    success: true,
-    data: {
-      orderId,
-      status: order.status,
-      progress: {
-        total: totalSteps,
-        completed: completedSteps,
-        allDone: totalSteps > 0 && completedSteps === totalSteps,
-      },
-      dishes: dishes.map((d) => ({
-        dishId: d.dishId,
-        dishName: d.dishName,
-        steps: d.steps.map((s) => ({
-          stepId: s.step_id,
-          stepNumber: s.step_number,
-          description: s.description,
-          checked: s.checked === 1,
-          checkedAt: s.checked_at,
-        })),
-      })),
+  const completed = steps.filter((s) => s.checked === 1).length;
+  sendData(res, {
+    orderId: order.order_id,
+    status: order.status,
+    progress: {
+      total: steps.length,
+      completed,
+      allDone: steps.length > 0 && completed === steps.length,
     },
+    dishes: [...dishes.values()],
   });
 }
 
 /**
- * PATCH /api/cooking-steps/:id/check
+ * PUT|PATCH /api/cooking-steps/:id/check
  * Check/uncheck a cooking step. Records checked_at when checking.
- * When all steps of the order are checked, auto-completes the order.
+ * 全部勾选后不会自动完成订单，而是通过 allStepsDone / hint 提示用户手动完成。
  * Body: { checked: boolean }
  */
 export function checkCookingStep(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const stepId = parseIdParam(req, '步骤');
 
-  const stepId = Number(req.params.id);
-  if (!stepId || !Number.isInteger(stepId)) {
-    res.status(400).json({ success: false, message: '无效的步骤 ID' });
-    return;
-  }
-
-  const { checked } = req.body as { checked?: boolean };
-  if (typeof checked !== 'boolean') {
-    res.status(400).json({ success: false, message: 'checked 必须为布尔值' });
-    return;
-  }
+  const { checked } = req.body as { checked?: unknown };
+  if (typeof checked !== 'boolean') throw new HttpError(400, 'checked 必须为布尔值');
 
   const db = getDb();
-
-  // Validate step belongs to an order in this couple space
-  const step = db.prepare(
-    `SELECT cs.* FROM order_cooking_steps cs
+  const found = db.prepare(
+    `SELECT o.order_id, o.status FROM order_cooking_steps cs
      JOIN orders o ON cs.order_id = o.order_id
      WHERE cs.step_id = ? AND o.couple_space_id = ?`
-  ).get(stepId, coupleSpaceId) as CookingStepRow | undefined;
+  ).get(stepId, coupleSpaceId) as { order_id: number; status: string } | undefined;
 
-  if (!step) {
-    res.status(404).json({ success: false, message: '烹饪步骤不存在' });
-    return;
-  }
+  if (!found) throw new HttpError(404, '烹饪步骤不存在');
+  if (found.status !== 'cooking') throw new HttpError(400, '只有烹饪中的订单可以勾选步骤');
 
-  // Verify order is in cooking status
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ?'
-  ).get(step.order_id) as OrderRow;
+  const step = db.prepare(
+    `UPDATE order_cooking_steps
+     SET checked = ?, checked_at = ${checked ? "datetime('now')" : 'NULL'}
+     WHERE step_id = ? RETURNING *`
+  ).get(checked ? 1 : 0, stepId) as CookingStepRow;
 
-  if (order.status !== 'cooking') {
-    res.status(400).json({ success: false, message: '只有烹饪中的订单可以勾选步骤' });
-    return;
-  }
+  const allStepsDone = checked && !db.prepare(
+    'SELECT 1 FROM order_cooking_steps WHERE order_id = ? AND checked = 0'
+  ).get(found.order_id);
 
-  if (checked) {
-    db.prepare(
-      "UPDATE order_cooking_steps SET checked = 1, checked_at = datetime('now') WHERE step_id = ?"
-    ).run(stepId);
-  } else {
-    db.prepare(
-      'UPDATE order_cooking_steps SET checked = 0, checked_at = NULL WHERE step_id = ?'
-    ).run(stepId);
-  }
-
-  // Check if all steps for this order are now complete
-  let allDone = false;
-  if (checked) {
-    const totalSteps = db.prepare(
-      'SELECT COUNT(*) as count FROM order_cooking_steps WHERE order_id = ?'
-    ).get(step.order_id) as { count: number };
-
-    const completedSteps = db.prepare(
-      "SELECT COUNT(*) as count FROM order_cooking_steps WHERE order_id = ? AND checked = 1"
-    ).get(step.order_id) as { count: number };
-
-    allDone = totalSteps.count > 0 && completedSteps.count === totalSteps.count;
-  }
-
-  const updatedStep = db.prepare(
-    'SELECT * FROM order_cooking_steps WHERE step_id = ?'
-  ).get(stepId) as CookingStepRow;
-
-  res.json({
-    success: true,
-    data: {
-      stepId: updatedStep.step_id,
-      orderId: updatedStep.order_id,
-      dishId: updatedStep.dish_id,
-      stepNumber: updatedStep.step_number,
-      description: updatedStep.description,
-      checked: updatedStep.checked === 1,
-      checkedAt: updatedStep.checked_at,
-      allStepsDone: allDone,
-      hint: allDone ? '所有步骤已完成，可以标记订单为完成' : undefined,
-    },
+  sendData(res, {
+    ...toCookingStep(step),
+    orderId: step.order_id,
+    dishId: step.dish_id,
+    allStepsDone,
+    hint: allStepsDone ? '所有步骤已完成，可以标记订单为完成' : undefined,
   });
 }

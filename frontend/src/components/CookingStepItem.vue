@@ -18,7 +18,7 @@
         v-if="step.checkedAt"
         class="step-time"
       >
-        {{ formatTime(step.checkedAt) }}
+        {{ formatClock(step.checkedAt) }} 完成
       </text>
     </view>
 
@@ -35,6 +35,7 @@
 
 <script setup lang="ts">
 import type { CookingStepData } from '../api/cooking'
+import { formatClock } from '../utils/time'
 
 defineProps<{
   step: CookingStepData
@@ -43,13 +44,6 @@ defineProps<{
 const emit = defineEmits<{
   toggle: [step: CookingStepData]
 }>()
-
-function formatTime(isoStr: string): string {
-  const d = new Date(isoStr + 'Z')
-  const h = String(d.getHours()).padStart(2, '0')
-  const m = String(d.getMinutes()).padStart(2, '0')
-  return `${h}:${m} 完成`
-}
 </script>
 
 <style scoped>

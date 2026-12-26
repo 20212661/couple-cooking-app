@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { errorHandler } from './middleware/errorHandler';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { router as indexRouter } from './routes/index';
 import { router as authRouter } from './routes/auth';
 import { router as userRouter } from './routes/user';
@@ -15,6 +15,11 @@ const app = express();
 // 中间件
 app.use(cors());
 app.use(express.json());
+// Express 5 在没有请求体时 req.body 为 undefined，统一成空对象，避免控制器解构时抛 500
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 
 // 路由
 app.use('/api', indexRouter);
@@ -31,7 +36,8 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-// 全局错误处理
+// 未匹配的路由与全局错误处理
+app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;

@@ -52,7 +52,7 @@
       <EmptyState
         v-else-if="!loading && !dishes.length"
         icon="🍽️"
-        text="还没有菜品，快去添加一道吧"
+        :text="emptyText"
       />
 
       <!-- Dish Grid -->
@@ -67,7 +67,7 @@
         >
           <DishCard
             :dish="dish"
-            @tap="goDetail(dish.dishId)"
+            @select="goDetail(dish.dishId)"
           />
         </view>
       </view>
@@ -91,25 +91,39 @@ import { getDishes } from '../../api/dish'
 import type { DishItem } from '../../api/dish'
 import DishCard from '../../components/DishCard.vue'
 import EmptyState from '../../components/EmptyState.vue'
+import { useUserStore } from '../../stores/user'
+
+const userStore = useUserStore()
 
 const categories = ['全部', '荤菜', '素菜', '汤', '主食']
 const activeCategory = ref('全部')
 const dishes = ref<DishItem[]>([])
 const loading = ref(false)
 const refreshing = ref(false)
+const emptyText = ref('')
+let latestRequest = 0
 
 async function fetchDishes() {
+  // 未登录时由 App.vue 跳转登录页，这里不必再发请求
+  if (!userStore.isLoggedIn()) return
+
+  // 快速切换分类时，丢弃先发后到的旧响应
+  const requestId = ++latestRequest
   loading.value = true
   try {
     const res = await getDishes(activeCategory.value)
-    if (res.success && res.data) {
-      dishes.value = res.data
-    }
+    if (requestId !== latestRequest) return
+    dishes.value = res.data ?? []
+    emptyText.value = res.success ? '这个分类还没有菜品' : res.message || '加载失败'
   } catch {
+    if (requestId !== latestRequest) return
+    emptyText.value = '加载失败，请下拉重试'
     uni.showToast({ title: '加载失败', icon: 'none' })
   } finally {
-    loading.value = false
-    refreshing.value = false
+    if (requestId === latestRequest) {
+      loading.value = false
+      refreshing.value = false
+    }
   }
 }
 
@@ -139,7 +153,8 @@ onShow(() => {
 
 <style scoped>
 .page {
-  min-height: 100vh;
+  /* 固定高度，让列表在 scroll-view 内部滚动，下拉刷新才能生效；--window-* 为 H5 的导航栏和 tabBar 高度 */
+  height: calc(100vh - var(--window-top) - var(--window-bottom));
   display: flex;
   flex-direction: column;
   background-color: #f5f5f5;
@@ -166,6 +181,7 @@ onShow(() => {
 }
 
 .category-tabs {
+  box-sizing: border-box;
   white-space: nowrap;
   background-color: #fff;
   padding: 20rpx 30rpx;
@@ -198,13 +214,14 @@ onShow(() => {
 
 .dish-scroll {
   flex: 1;
-  padding-bottom: 140rpx;
+  min-height: 0;
 }
 
 .dish-grid {
   display: flex;
   flex-wrap: wrap;
-  padding: 0 20rpx;
+  /* 底部留白避开悬浮按钮 */
+  padding: 0 20rpx 140rpx;
 }
 
 .dish-card-wrap {

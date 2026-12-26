@@ -78,7 +78,6 @@
           confirm-type="done"
           @confirm="handleAdd"
         >
-        />
         <view
           class="add-btn"
           :class="{ disabled: !newItemName.trim() }"

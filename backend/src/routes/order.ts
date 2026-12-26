@@ -11,6 +11,7 @@ import {
   confirmOrder,
   startCooking,
   completeOrder,
+  cancelOrder,
   requestRoleSwitch,
   confirmRoleSwitch,
   rejectRoleSwitch,
@@ -29,11 +30,13 @@ router.use(coupleSpaceMiddleware);
 router.post('/', createOrder);
 router.get('/current', getCurrentOrder);
 router.get('/history', getOrderHistory);
-router.patch('/:id/items', updateOrderItems);
+// 微信小程序的 wx.request 不支持 PATCH，因此同时提供 PUT
+router.route('/:id/items').put(updateOrderItems).patch(updateOrderItems);
 router.post('/:id/submit', submitOrder);
 router.post('/:id/confirm', confirmOrder);
 router.post('/:id/start-cooking', startCooking);
 router.post('/:id/complete', completeOrder);
+router.post('/:id/cancel', cancelOrder);
 router.post('/:id/role-switch/request', requestRoleSwitch);
 router.post('/:id/role-switch/confirm', confirmRoleSwitch);
 router.post('/:id/role-switch/reject', rejectRoleSwitch);

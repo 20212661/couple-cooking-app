@@ -251,8 +251,9 @@ import DishCard from '../../components/DishCard.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import { getDishes } from '../../api/dish'
 import type { DishItem } from '../../api/dish'
-import { createOrder, updateOrderItems } from '../../api/order'
+import { createOrder } from '../../api/order'
 import { useUserStore } from '../../stores/user'
+import { ROLE_MODES } from '../../utils/role'
 
 interface SelectedDish {
   dishId: number
@@ -276,14 +277,7 @@ const categories = ['全部', '荤菜', '素菜', '汤', '主食']
 
 const selectedDishes = ref<SelectedDish[]>([])
 
-const MODE_INFO: Record<string, { icon: string; title: string }> = {
-  self_order_partner_cook: { icon: '🍽️', title: '我点TA做' },
-  partner_order_self_cook: { icon: '👨‍🍳', title: 'TA点我做' },
-  together: { icon: '🤝', title: '一起做' },
-  self_order_self_cook: { icon: '🙋', title: '自己做自己吃' },
-}
-
-const currentModeInfo = computed(() => MODE_INFO[roleMode.value] ?? { icon: '', title: '' })
+const currentModeInfo = computed(() => ROLE_MODES.find(m => m.value === roleMode.value) ?? { icon: '', title: '' })
 
 function getSelectedQuantity(dishId: number): number {
   return selectedDishes.value.find(d => d.dishId === dishId)?.quantity ?? 0
@@ -327,9 +321,12 @@ function removeDish(dishId: number) {
 }
 
 async function fetchDishes() {
+  const category = activeCategory.value
   loadingDishes.value = true
   try {
-    const res = await getDishes(activeCategory.value === '全部' ? undefined : activeCategory.value)
+    const res = await getDishes(category)
+    // 快速切换分类时，丢弃先发后到的旧响应
+    if (category !== activeCategory.value) return
     if (res.success && res.data) {
       dishes.value = res.data
     }
@@ -356,62 +353,23 @@ function goToStep3() {
   step.value = 3
 }
 
-function getDinerCookIds(): { diner_user_id?: number; cook_user_id?: number } {
-  const myId = userStore.profile?.userId
-  const partnerId = userStore.partner?.userId
-  if (!myId) return {}
-
-  switch (roleMode.value) {
-    case 'self_order_partner_cook':
-      return { diner_user_id: myId, cook_user_id: partnerId }
-    case 'partner_order_self_cook':
-      return { diner_user_id: partnerId, cook_user_id: myId }
-    case 'together':
-      return {}
-    case 'self_order_self_cook':
-      return { diner_user_id: myId, cook_user_id: myId }
-    default:
-      return {}
-  }
-}
-
 async function submitOrder() {
   if (submitting.value || selectedDishes.value.length === 0) return
   submitting.value = true
 
   try {
-    const { diner_user_id, cook_user_id } = getDinerCookIds()
-
-    // 1. Create order with role mode
-    const createRes = await createOrder({
+    const res = await createOrder({
       role_mode: roleMode.value,
-      diner_user_id,
-      cook_user_id,
+      items: selectedDishes.value.map(d => ({ dish_id: d.dishId, quantity: d.quantity })),
     })
 
-    if (!createRes.success || !createRes.data) {
-      uni.showToast({ title: createRes.message || '创建订单失败', icon: 'none' })
-      return
-    }
-
-    const orderId = createRes.data.orderId
-
-    // 2. Add items to order
-    const items = selectedDishes.value.map(d => ({
-      dish_id: d.dishId,
-      quantity: d.quantity,
-      notes: '',
-    }))
-
-    const updateRes = await updateOrderItems(orderId, items)
-
-    if (updateRes.success) {
-      uni.showToast({ title: '下单成功', icon: 'success' })
-      setTimeout(() => {
-        uni.redirectTo({ url: `/pages/order/detail?id=${orderId}` })
-      }, 1000)
+    if (res.success && res.data) {
+      uni.redirectTo({ url: `/pages/order/detail?id=${res.data.orderId}` })
+    } else if (res.data?.orderId) {
+      // 已有进行中的订单时，服务端会返回它的 ID
+      offerExistingOrder(res.data.orderId)
     } else {
-      uni.showToast({ title: updateRes.message || '添加菜品失败', icon: 'none' })
+      uni.showToast({ title: res.message || '创建订单失败', icon: 'none' })
     }
   } catch {
     uni.showToast({ title: '操作失败', icon: 'none' })
@@ -420,9 +378,20 @@ async function submitOrder() {
   }
 }
 
+function offerExistingOrder(orderId: number) {
+  uni.showModal({
+    title: '已有进行中的订单',
+    content: '完成或取消它之后才能重新下单，现在去看看吗？',
+    confirmText: '去看看',
+    success(res) {
+      if (res.confirm) uni.redirectTo({ url: `/pages/order/detail?id=${orderId}` })
+    },
+  })
+}
+
 onLoad(() => {
-  // Default role mode
-  roleMode.value = 'self_order_partner_cook'
+  // 另一半还没加入时，默认自己做自己吃
+  roleMode.value = userStore.partner ? 'self_order_partner_cook' : 'self_order_self_cook'
 })
 </script>
 
@@ -460,6 +429,7 @@ onLoad(() => {
 
 /* Category tabs */
 .category-tabs {
+  box-sizing: border-box;
   white-space: nowrap;
   margin-bottom: 20rpx;
 }

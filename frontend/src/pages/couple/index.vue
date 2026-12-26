@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { createCoupleSpace, bindCoupleSpace } from '../../api/couple'
 
@@ -7,15 +8,17 @@ const userStore = useUserStore()
 const loading = ref(false)
 const errorMsg = ref('')
 const inviteCodeInput = ref('')
-const createdCode = ref('')
 
-const isBound = computed(() => userStore.isBound())
+const hasPartner = computed(() => userStore.partner !== null)
+/** 已创建空间，但另一半还没有加入 */
+const isWaiting = computed(() => userStore.isBound() && !hasPartner.value)
 
-onMounted(async () => {
-  // If already bound, nothing to do — page shows bound state
-  // If invite code exists in store, show it
-  if (userStore.inviteCode) {
-    createdCode.value = userStore.inviteCode
+// 复制邀请码发给对方后再切回来，要能看到对方已加入
+onShow(async () => {
+  try {
+    await userStore.ensureLoaded()
+  } catch {
+    errorMsg.value = '网络异常，请稍后重试'
   }
 })
 
@@ -24,8 +27,7 @@ async function handleCreate() {
   errorMsg.value = ''
   try {
     const res = await createCoupleSpace()
-    if (res.success && res.data) {
-      createdCode.value = res.data.inviteCode
+    if (res.success) {
       await userStore.fetchCoupleSpace()
     } else {
       errorMsg.value = res.message || '创建失败'
@@ -38,7 +40,7 @@ async function handleCreate() {
 }
 
 async function handleBind() {
-  const code = inviteCodeInput.value.trim()
+  const code = inviteCodeInput.value.trim().toUpperCase()
   if (!code) {
     errorMsg.value = '请输入邀请码'
     return
@@ -66,7 +68,7 @@ async function handleBind() {
 
 function copyCode() {
   uni.setClipboardData({
-    data: createdCode.value,
+    data: userStore.inviteCode,
     success: () => {
       uni.showToast({ title: '已复制邀请码', icon: 'success' })
     },
@@ -88,7 +90,7 @@ function goToHome() {
 
     <!-- Already bound state -->
     <view
-      v-if="isBound"
+      v-if="hasPartner"
       class="bound-state"
     >
       <view class="bound-card">
@@ -134,23 +136,29 @@ function goToHome() {
     >
       <!-- Created code display -->
       <view
-        v-if="createdCode"
+        v-if="isWaiting"
         class="code-card"
       >
         <text class="code-card-label">你的邀请码</text>
-        <text class="code-big">{{ createdCode }}</text>
-        <text class="code-hint">把这个邀请码发给另一半</text>
+        <text class="code-big">{{ userStore.inviteCode }}</text>
+        <text class="code-hint">把这个邀请码发给另一半，等TA加入</text>
         <button
           class="btn-copy"
           @tap="copyCode"
         >
           复制邀请码
         </button>
+        <text
+          class="skip-link"
+          @tap="goToHome"
+        >
+          先进入首页看看
+        </text>
       </view>
 
-      <!-- Create section (only if no code created yet) -->
+      <!-- Create section (only if no space created yet) -->
       <view
-        v-if="!createdCode"
+        v-else
         class="section"
       >
         <text class="section-title">创建情侣空间</text>
@@ -168,7 +176,9 @@ function goToHome() {
       <!-- Bind section -->
       <view class="section">
         <text class="section-title">加入情侣空间</text>
-        <text class="section-desc">输入对方的邀请码进行绑定</text>
+        <text class="section-desc">
+          {{ isWaiting ? '也可以输入对方的邀请码，加入后你创建的空间会停用' : '输入对方的邀请码进行绑定' }}
+        </text>
         <input
           v-model="inviteCodeInput"
           class="code-input"
@@ -179,7 +189,7 @@ function goToHome() {
         >
         <button
           class="btn-primary"
-          :loading="loading && !createdCode"
+          :loading="loading && !!inviteCodeInput"
           :disabled="loading || !inviteCodeInput.trim()"
           @tap="handleBind"
         >
@@ -199,6 +209,7 @@ function goToHome() {
 
 <style scoped>
 .couple-page {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -235,6 +246,7 @@ function goToHome() {
 }
 
 .bound-card {
+  box-sizing: border-box;
   width: 100%;
   background-color: #fff;
   border-radius: 24rpx;
@@ -333,6 +345,7 @@ function goToHome() {
 
 /* Code card (after creating) */
 .code-card {
+  box-sizing: border-box;
   width: 100%;
   background-color: #fff;
   border-radius: 24rpx;
@@ -377,8 +390,15 @@ function goToHome() {
   padding: 0;
 }
 
+.skip-link {
+  margin-top: 28rpx;
+  font-size: 26rpx;
+  color: #999;
+}
+
 /* Section */
 .section {
+  box-sizing: border-box;
   width: 100%;
   background-color: #fff;
   border-radius: 24rpx;

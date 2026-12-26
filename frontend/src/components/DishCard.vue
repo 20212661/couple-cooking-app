@@ -1,7 +1,7 @@
 <template>
   <view
     class="dish-card"
-    @tap="$emit('tap')"
+    @tap="$emit('select')"
   >
     <view class="dish-image-wrap">
       <image
@@ -41,8 +41,9 @@ const props = defineProps<{
   dish: DishItem
 }>()
 
+// 不能命名为 tap：小程序中会与冒泡的原生 tap 事件重复触发
 defineEmits<{
-  tap: []
+  select: []
 }>()
 
 const difficultyIcon = computed(() => {

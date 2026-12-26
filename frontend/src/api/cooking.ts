@@ -44,7 +44,7 @@ export function getCookingSteps(orderId: number) {
   })
 }
 
-/** PATCH /api/cooking-steps/:id/check — 勾选/取消勾选步骤 */
+/** PUT /api/cooking-steps/:id/check — 勾选/取消勾选步骤 */
 export function checkCookingStep(stepId: number, checked: boolean) {
   return request<CheckStepResponse>({
     url: `/cooking-steps/${stepId}/check`,

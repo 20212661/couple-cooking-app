@@ -3,17 +3,14 @@ import { onLaunch } from '@dcloudio/uni-app'
 import { useUserStore } from './stores/user'
 
 onLaunch(async () => {
-  console.log('App Launch')
   const userStore = useUserStore()
-  const ok = await userStore.initUser()
-  if (ok) {
-    // User is logged in — redirect if needed
-    // Tab pages are auto-loaded by tabBar, only redirect if user should be elsewhere
-    if (!userStore.isBound()) {
-      uni.reLaunch({ url: '/pages/couple/index' })
-    }
-  } else {
+  const state = await userStore.initUser()
+  if (state === 'guest') {
     uni.reLaunch({ url: '/pages/login/index' })
+  } else if (state === 'offline') {
+    uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
+  } else if (!userStore.isBound()) {
+    uni.reLaunch({ url: '/pages/couple/index' })
   }
 })
 </script>

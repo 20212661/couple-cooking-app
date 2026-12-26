@@ -1,73 +1,117 @@
 <template>
   <view class="page">
-    <!-- Header -->
-    <view class="header">
-      <text class="title">我的订单</text>
+    <!-- Current Order -->
+    <view class="section-title">
+      <text class="section-title-text">当前订单</text>
+    </view>
+    <view
+      v-if="currentOrder"
+      @tap="goDetail(currentOrder.orderId)"
+    >
+      <OrderStatusBar :status="currentOrder.status" />
+      <!-- 点击由外层统一处理 -->
+      <OrderCard
+        :order="currentOrder"
+        :current-user-id="currentUserId"
+      />
+    </view>
+    <view
+      v-else
+      class="empty-box"
+    >
+      <text class="empty-text">{{ emptyCurrentText }}</text>
+      <view
+        v-if="loaded"
+        class="create-btn"
+        @tap="goCreate"
+      >
+        <text class="create-btn-text">去下单</text>
+      </view>
     </view>
 
-    <!-- Current Order Card -->
-    <view class="section">
-      <view class="section-title">
-        <text class="section-title-text">当前订单</text>
-      </view>
-      <view class="order-card">
-        <view class="order-status-bar">
-          <view class="status-dot" />
-          <view class="status-line" />
-          <view class="status-dot inactive" />
-          <view class="status-line" />
-          <view class="status-dot inactive" />
-          <view class="status-line" />
-          <view class="status-dot inactive" />
-        </view>
-        <view class="order-content">
-          <view class="order-placeholder-skeleton" />
-          <view class="order-placeholder-skeleton short" />
-        </view>
-      </view>
+    <!-- History -->
+    <view class="section-title">
+      <text class="section-title-text">历史订单</text>
     </view>
-
-    <!-- History Section -->
-    <view class="section">
-      <view class="section-title">
-        <text class="section-title-text">历史订单</text>
-      </view>
-      <view class="empty-state">
-        <text class="empty-text">暂无历史订单</text>
-      </view>
+    <OrderCard
+      v-for="order in historyOrders"
+      :key="order.orderId"
+      :order="order"
+      :current-user-id="currentUserId"
+      @select="goDetail"
+    />
+    <view
+      v-if="historyOrders.length === 0"
+      class="empty-box"
+    >
+      <text class="empty-text">{{ loaded ? '暂无历史订单' : '加载中...' }}</text>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-// 订单页 - 将在后续用户故事中实现完整功能
+import { computed, ref } from 'vue'
+import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { getCurrentOrder, getOrderHistory } from '../../api/order'
+import type { OrderDetail, OrderHistoryItem } from '../../api/order'
+import OrderCard from '../../components/OrderCard.vue'
+import OrderStatusBar from '../../components/OrderStatusBar.vue'
+import { useUserStore } from '../../stores/user'
+
+const userStore = useUserStore()
+
+const currentOrder = ref<OrderDetail | null>(null)
+const historyOrders = ref<OrderHistoryItem[]>([])
+const loaded = ref(false)
+
+const currentUserId = computed(() => userStore.profile?.userId ?? 0)
+const emptyCurrentText = computed(() => (loaded.value ? '现在没有进行中的订单' : '加载中...'))
+
+async function loadOrders() {
+  try {
+    const [current, history] = await Promise.all([
+      getCurrentOrder(),
+      getOrderHistory(),
+      userStore.ensureLoaded(),
+    ])
+    if (!current.success || !history.success) {
+      uni.showToast({ title: current.message || history.message || '加载失败', icon: 'none' })
+      return
+    }
+    currentOrder.value = current.data ?? null
+    historyOrders.value = history.data ?? []
+    loaded.value = true
+  } catch {
+    uni.showToast({ title: '加载失败，请下拉重试', icon: 'none' })
+  }
+}
+
+function goDetail(orderId: number) {
+  uni.navigateTo({ url: `/pages/order/detail?id=${orderId}` })
+}
+
+function goCreate() {
+  uni.navigateTo({ url: '/pages/order/create' })
+}
+
+// 每次切回来都刷新，这样能看到另一半的操作
+onShow(loadOrders)
+
+onPullDownRefresh(async () => {
+  await loadOrders()
+  uni.stopPullDownRefresh()
+})
 </script>
 
 <style scoped>
 .page {
   min-height: 100vh;
   background-color: #f5f5f5;
-}
-
-.header {
-  padding: 30rpx;
-  background-color: #fff;
-  margin-bottom: 20rpx;
-}
-
-.title {
-  font-size: 40rpx;
-  font-weight: bold;
-  color: #333;
-  display: block;
-}
-
-.section {
-  margin-bottom: 20rpx;
+  padding-bottom: 20rpx;
 }
 
 .section-title {
-  padding: 20rpx 30rpx 10rpx;
+  padding: 30rpx 30rpx 16rpx;
 }
 
 .section-title-text {
@@ -76,65 +120,28 @@
   color: #333;
 }
 
-.order-card {
-  margin: 0 30rpx;
-  padding: 30rpx;
+.empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 60rpx 0;
   background-color: #fff;
-  border-radius: 16rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.order-status-bar {
-  display: flex;
-  align-items: center;
-  margin-bottom: 30rpx;
-  padding: 0 20rpx;
-}
-
-.status-dot {
-  width: 24rpx;
-  height: 24rpx;
-  border-radius: 50%;
-  background-color: #ff6b81;
-  flex-shrink: 0;
-}
-
-.status-dot.inactive {
-  background-color: #e0e0e0;
-}
-
-.status-line {
-  flex: 1;
-  height: 4rpx;
-  background-color: #e0e0e0;
-  margin: 0 4rpx;
-}
-
-.order-content {
-  padding: 10rpx 0;
-}
-
-.order-placeholder-skeleton {
-  height: 28rpx;
-  background-color: #f0f0f0;
-  border-radius: 8rpx;
-  margin-bottom: 16rpx;
-}
-
-.order-placeholder-skeleton.short {
-  width: 60%;
-  height: 22rpx;
-}
-
-.empty-state {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 200rpx;
 }
 
 .empty-text {
   font-size: 28rpx;
-  color: #ccc;
+  color: #999;
+}
+
+.create-btn {
+  margin-top: 30rpx;
+  padding: 16rpx 60rpx;
+  border-radius: 40rpx;
+  background-color: #ff6b81;
+}
+
+.create-btn-text {
+  font-size: 28rpx;
+  color: #fff;
 }
 </style>

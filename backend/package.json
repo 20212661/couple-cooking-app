@@ -4,11 +4,11 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-migrations.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/",
     "start": "node dist/server.js",
-    "test": "echo \"No tests yet\" && exit 0"
+    "test": "tsx --test src/tests/*.test.ts"
   },
   "keywords": [],
   "author": "",

@@ -195,7 +195,8 @@ async function handleComplete() {
     if (res.success) {
       uni.showToast({ title: '订单已完成！', icon: 'success' })
       setTimeout(() => {
-        uni.redirectTo({ url: `/pages/order/detail?id=${orderId.value}` })
+        // 本页从订单详情进入，返回即可（详情会在 onShow 中刷新），避免页面栈里出现两个详情
+        uni.navigateBack()
       }, 1500)
     } else {
       uni.showToast({ title: res.message || '操作失败', icon: 'none' })

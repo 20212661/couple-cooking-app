@@ -6,6 +6,8 @@ const userStore = useUserStore()
 const loading = ref(false)
 const devCode = ref('')
 const errorMsg = ref('')
+// 开发登录只在 dev 构建中显示，正式包里没有这个入口
+const isDev = import.meta.env.DEV
 
 async function handleWechatLogin() {
   loading.value = true
@@ -67,7 +69,10 @@ function navigateAfterLogin() {
         微信一键登录
       </button>
 
-      <view class="dev-section">
+      <view
+        v-if="isDev"
+        class="dev-section"
+      >
         <text class="dev-label">开发模式</text>
         <view class="dev-input-row">
           <input

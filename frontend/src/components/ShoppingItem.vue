@@ -21,12 +21,12 @@
     <view class="item-content">
       <input
         v-if="editing"
+        v-model="editName"
         class="name-input"
-        :value="editName"
         :focus="true"
         confirm-type="done"
         @confirm="confirmEdit"
-        @blur="cancelEdit"
+        @blur="confirmEdit"
       >
       <text
         v-else
@@ -77,15 +77,13 @@ function startEdit() {
   editing.value = true
 }
 
+// 键盘「完成」和失焦都会触发，只处理第一次
 function confirmEdit() {
+  if (!editing.value) return
   const name = editName.value.trim()
   editing.value = false
   if (!name || name === props.item.name) return
   emit('edit', props.item, name)
-}
-
-function cancelEdit() {
-  editing.value = false
 }
 </script>
 

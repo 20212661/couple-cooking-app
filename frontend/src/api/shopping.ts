@@ -24,7 +24,7 @@ export function addShoppingItem(orderId: number, name: string) {
   })
 }
 
-/** PATCH /api/shopping-items/:id/check — 勾选/取消勾选 */
+/** PUT /api/shopping-items/:id/check — 勾选/取消勾选 */
 export function checkShoppingItem(itemId: number, checked: boolean) {
   return request<ShoppingItemData>({
     url: `/shopping-items/${itemId}/check`,
@@ -33,7 +33,7 @@ export function checkShoppingItem(itemId: number, checked: boolean) {
   })
 }
 
-/** PATCH /api/shopping-items/:id — 修改购物项名称 */
+/** PUT /api/shopping-items/:id — 修改购物项名称 */
 export function updateShoppingItem(itemId: number, name: string) {
   return request<ShoppingItemData>({
     url: `/shopping-items/${itemId}`,

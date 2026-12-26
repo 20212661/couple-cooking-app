@@ -123,6 +123,9 @@ import { onLoad } from '@dcloudio/uni-app'
 import { getDishDetail } from '../../api/dish'
 import type { DishDetail } from '../../api/dish'
 import { getCurrentOrder, createOrder, updateOrderItems } from '../../api/order'
+import { useUserStore } from '../../stores/user'
+
+const userStore = useUserStore()
 
 const dish = ref<DishDetail | null>(null)
 const loading = ref(true)
@@ -171,43 +174,33 @@ async function addToOrder() {
   adding.value = true
 
   try {
-    // 1. Try to get current draft order
+    const newItem = { dish_id: dishId.value, quantity: quantity.value }
     const currentRes = await getCurrentOrder()
-    let orderId: number
-    let currentItems: { dish_id: number; quantity: number; notes: string }[] = []
+    const current = currentRes.data
 
-    if (currentRes.success && currentRes.data && currentRes.data.status === 'draft') {
-      // Use existing draft order
-      orderId = currentRes.data.orderId
-      currentItems = currentRes.data.items.map(item => ({
+    let updateRes
+    if (current?.status === 'draft') {
+      // 已有草稿：合并进去，同一道菜累加数量
+      const items = current.items.map(item => ({
         dish_id: item.dishId,
         quantity: item.quantity,
         notes: item.notes,
       }))
-    } else {
-      // No draft order — create one with default role_mode
-      const createRes = await createOrder({ role_mode: 'self_order_partner_cook' })
-      if (!createRes.success || !createRes.data) {
-        uni.showToast({ title: createRes.message || '创建订单失败', icon: 'none' })
-        return
+      const existing = items.find(i => i.dish_id === newItem.dish_id)
+      if (existing) {
+        existing.quantity += newItem.quantity
+      } else {
+        items.push({ ...newItem, notes: '' })
       }
-      orderId = createRes.data.orderId
-    }
-
-    // 2. Check if dish already in order, update quantity if so
-    const existingIdx = currentItems.findIndex(i => i.dish_id === dishId.value)
-    if (existingIdx >= 0) {
-      currentItems[existingIdx].quantity += quantity.value
+      updateRes = await updateOrderItems(current.orderId, items)
     } else {
-      currentItems.push({
-        dish_id: dishId.value,
-        quantity: quantity.value,
-        notes: '',
+      // 没有草稿：带着这道菜创建订单；若有进行中的订单，服务端会返回提示
+      updateRes = await createOrder({
+        role_mode: userStore.partner ? 'self_order_partner_cook' : 'self_order_self_cook',
+        items: [newItem],
       })
     }
 
-    // 3. Update order items
-    const updateRes = await updateOrderItems(orderId, currentItems)
     if (updateRes.success) {
       uni.showToast({ title: '已加入本餐', icon: 'success' })
       setTimeout(() => {

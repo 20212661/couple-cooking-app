@@ -28,7 +28,10 @@
       class="order-content"
     >
       <!-- Status Bar -->
-      <OrderStatusBar :status="order.status" />
+      <OrderStatusBar
+        v-if="order.status !== 'cancelled'"
+        :status="order.status"
+      />
 
       <!-- Role Status Card -->
       <RoleStatusCard
@@ -51,7 +54,7 @@
           <text class="switch-request-title">角色切换请求</text>
         </view>
         <text class="switch-request-desc">
-          对方想将模式切换为「{{ modeLabel(incomingSwitchRequest?.requestedRoleMode ?? '') }}」
+          对方想将模式切换为「{{ partnerRequestTitle(pendingRequest?.requestedRoleMode ?? '') }}」
         </text>
         <view class="switch-request-actions">
           <view
@@ -79,7 +82,7 @@
           <text class="switch-request-title">等待确认</text>
         </view>
         <text class="switch-request-desc">
-          已请求切换为「{{ modeLabel(outgoingSwitchRequest?.requestedRoleMode ?? '') }}」，等待对方确认中...
+          已请求切换为「{{ roleModeTitle(pendingRequest?.requestedRoleMode ?? '') }}」，等待对方确认中...
         </text>
       </view>
 
@@ -139,12 +142,23 @@
         </view>
       </view>
 
+      <view
+        v-if="canCancel"
+        class="cancel-link"
+        @tap="handleCancel"
+      >
+        <text class="cancel-link-text">取消订单</text>
+      </view>
+
       <!-- Action Buttons -->
-      <view class="action-bar">
+      <view
+        v-if="showActionBar"
+        class="action-bar"
+      >
         <view
-          v-if="canSwitchRole && !hasPendingSwitch"
+          v-if="canSwitchRole"
           class="action-btn secondary"
-          @tap="showSwitchModal = true"
+          @tap="openSwitchModal"
         >
           <text class="action-btn-text dark">切换角色</text>
         </view>
@@ -201,10 +215,10 @@
         <RoleModeSelector v-model="selectedMode" />
         <view
           class="modal-action-btn"
-          :class="{ disabled: selectedMode === order?.roleMode }"
+          :class="{ disabled: selectedMode === myRoleMode }"
           @tap="handleRequestSwitch"
         >
-          <text class="modal-action-text">{{ switchRequesting ? '请求中...' : '发起切换' }}</text>
+          <text class="modal-action-text">{{ acting ? '请求中...' : '发起切换' }}</text>
         </view>
       </view>
     </view>
@@ -212,11 +226,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import { getOrderById, submitOrder, confirmOrder, startCooking, completeOrder, requestRoleSwitch, confirmRoleSwitch, rejectRoleSwitch } from '../../api/order'
-import type { OrderDetail, PendingRoleSwitchRequest } from '../../api/order'
+import { ref, computed } from 'vue'
+import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import {
+  cancelOrder,
+  completeOrder,
+  confirmOrder,
+  confirmRoleSwitch,
+  getOrderById,
+  rejectRoleSwitch,
+  requestRoleSwitch,
+  startCooking,
+  submitOrder,
+} from '../../api/order'
+import type { OrderDetail } from '../../api/order'
 import { useUserStore } from '../../stores/user'
+import { partnerRequestTitle, roleModeForUser, roleModeTitle } from '../../utils/role'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import RoleStatusCard from '../../components/RoleStatusCard.vue'
 import RoleModeSelector from '../../components/RoleModeSelector.vue'
@@ -229,233 +254,161 @@ const loading = ref(true)
 const error = ref('')
 const showSwitchModal = ref(false)
 const selectedMode = ref('')
-const switchRequesting = ref(false)
+/** 有操作正在提交，防止重复点击 */
+const acting = ref(false)
 
 onLoad((options) => {
-  if (options?.id) {
-    orderId.value = Number(options.id)
-  }
+  orderId.value = Number(options?.id) || 0
 })
 
-onMounted(() => {
-  if (orderId.value) {
-    loadOrder()
-  } else {
-    error.value = '订单ID无效'
-    loading.value = false
-  }
+// 从买菜 / 做饭页返回，或切回小程序时刷新，以便看到另一半的操作
+onShow(loadOrder)
+
+onPullDownRefresh(async () => {
+  await loadOrder()
+  uni.stopPullDownRefresh()
 })
 
 async function loadOrder() {
-  loading.value = true
+  if (!orderId.value) {
+    error.value = '订单ID无效'
+    loading.value = false
+    return
+  }
+  // 已有内容时静默刷新，不闪回加载状态
+  loading.value = !order.value
   error.value = ''
   try {
-    const res = await getOrderById(orderId.value)
+    const [res] = await Promise.all([getOrderById(orderId.value), userStore.ensureLoaded()])
     if (res.success && res.data) {
       order.value = res.data
-      selectedMode.value = res.data.roleMode
     } else {
       error.value = res.message || '加载订单失败'
     }
   } catch {
-    error.value = '网络错误，请稍后重试'
+    if (order.value) {
+      uni.showToast({ title: '刷新失败', icon: 'none' })
+    } else {
+      error.value = '网络错误，请稍后重试'
+    }
   } finally {
     loading.value = false
   }
 }
 
 const currentUserId = computed(() => userStore.profile?.userId ?? 0)
-const partnerUserId = computed(() => userStore.partner?.userId ?? 0)
+const myRoleMode = computed(() => (order.value ? roleModeForUser(order.value, currentUserId.value) : ''))
 
-const isCook = computed(() => order.value?.cookUserId === currentUserId.value)
-const isTogether = computed(() => order.value?.dinerUserId === null && order.value?.cookUserId === null)
+/** 做饭的人；「一起做」时 cookUserId 为 null，双方都可以操作 */
+const canCook = computed(() =>
+  !!order.value && (order.value.cookUserId === null || order.value.cookUserId === currentUserId.value)
+)
 
 // Role switch request state
 const pendingRequest = computed(() => order.value?.pendingRoleSwitchRequest ?? null)
-
-const hasPendingSwitch = computed(() => pendingRequest.value !== null)
-
-const showIncomingSwitchRequest = computed(() => {
-  if (!pendingRequest.value) return false
-  return pendingRequest.value.toUserId === currentUserId.value
-})
-
-const showOutgoingSwitchRequest = computed(() => {
-  if (!pendingRequest.value) return false
-  return pendingRequest.value.fromUserId === currentUserId.value
-})
-
-const incomingSwitchRequest = computed(() => {
-  if (!showIncomingSwitchRequest.value) return null
-  return pendingRequest.value as PendingRoleSwitchRequest
-})
-
-const outgoingSwitchRequest = computed(() => {
-  if (!showOutgoingSwitchRequest.value) return null
-  return pendingRequest.value as PendingRoleSwitchRequest
-})
+const showIncomingSwitchRequest = computed(() => pendingRequest.value?.toUserId === currentUserId.value)
+const showOutgoingSwitchRequest = computed(() => pendingRequest.value?.fromUserId === currentUserId.value)
 
 // Status-based visibility
-const canSwitchRole = computed(() => {
-  const s = order.value?.status
-  return s === 'draft' || s === 'pending_confirm' || s === 'waiting_shopping'
-})
+const status = computed(() => order.value?.status ?? '')
 
-const canSubmit = computed(() => order.value?.status === 'draft')
-const canConfirm = computed(() => {
-  if (!order.value || order.value.status !== 'pending_confirm') return false
-  return isCook.value || isTogether.value
-})
-const canStartCooking = computed(() => {
-  if (!order.value || order.value.status !== 'waiting_shopping') return false
-  return isCook.value || isTogether.value
-})
-const canComplete = computed(() => order.value?.status === 'cooking')
+const canSwitchRole = computed(() =>
+  !!userStore.partner &&
+  !pendingRequest.value &&
+  ['draft', 'pending_confirm', 'waiting_shopping'].includes(status.value)
+)
+const canSubmit = computed(() => status.value === 'draft')
+const canConfirm = computed(() => status.value === 'pending_confirm' && canCook.value)
+const canStartCooking = computed(() => status.value === 'waiting_shopping' && canCook.value)
+const canComplete = computed(() => status.value === 'cooking')
+const canCancel = computed(() =>
+  ['draft', 'pending_confirm', 'waiting_shopping', 'cooking'].includes(status.value)
+)
+const showActionBar = computed(() =>
+  canSwitchRole.value || canSubmit.value || canConfirm.value || canStartCooking.value || canComplete.value
+)
 
-const showShoppingLink = computed(() => {
-  const s = order.value?.status
-  return s === 'waiting_shopping' || s === 'cooking'
-})
-
-const showCookingLink = computed(() => {
-  return order.value?.status === 'cooking'
-})
-
+const showShoppingLink = computed(() => ['waiting_shopping', 'cooking'].includes(status.value))
+const showCookingLink = computed(() => status.value === 'cooking')
 const showActionLinks = computed(() => showShoppingLink.value || showCookingLink.value)
 
 const statusDescription = computed(() => {
   const map: Record<string, string> = {
     'draft': '正在选菜中，选好后提交给对方确认吧',
-    'pending_confirm': '已提交，等待对方确认接单',
+    'pending_confirm': canCook.value ? '等你确认接单' : '已提交，等待对方确认接单',
     'waiting_shopping': '已确认！快去买菜吧',
     'cooking': '开始做饭啦，跟着步骤来',
     'completed': '这餐完成啦，好吃！',
     'cancelled': '订单已取消',
   }
-  return map[order.value?.status ?? ''] ?? ''
+  return map[status.value] ?? ''
 })
 
-function modeLabel(mode: string): string {
-  const map: Record<string, string> = {
-    'self_order_partner_cook': '我点TA做',
-    'partner_order_self_cook': 'TA点我做',
-    'together': '一起做',
-    'self_order_self_cook': '自己做自己吃',
-  }
-  return map[mode] ?? mode
-}
-
-async function handleSubmit() {
-  if (!order.value) return
+/** 执行一个订单操作：防重复点击，成功后提示，失败时显示服务端给出的原因 */
+async function runAction<T>(
+  action: () => Promise<{ success: boolean; data?: T; message?: string }>,
+  successText: string,
+  onSuccess: (data: T) => void | Promise<void>,
+) {
+  if (acting.value) return
+  acting.value = true
   try {
-    const res = await submitOrder(order.value.orderId)
+    const res = await action()
     if (res.success && res.data) {
-      order.value = res.data
-      uni.showToast({ title: '已提交', icon: 'success' })
+      await onSuccess(res.data)
+      uni.showToast({ title: successText, icon: 'success' })
     } else {
       uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
-}
-
-async function handleConfirm() {
-  if (!order.value) return
-  try {
-    const res = await confirmOrder(order.value.orderId)
-    if (res.success && res.data) {
-      order.value = res.data
-      uni.showToast({ title: '已确认', icon: 'success' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
-}
-
-async function handleStartCooking() {
-  if (!order.value) return
-  try {
-    const res = await startCooking(order.value.orderId)
-    if (res.success && res.data) {
-      order.value = res.data
-      uni.showToast({ title: '开始做饭', icon: 'success' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
-}
-
-async function handleComplete() {
-  if (!order.value) return
-  try {
-    const res = await completeOrder(order.value.orderId)
-    if (res.success && res.data) {
-      order.value = res.data
-      uni.showToast({ title: '完成啦！', icon: 'success' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
-}
-
-async function handleRequestSwitch() {
-  if (!order.value || selectedMode.value === order.value.roleMode) return
-  switchRequesting.value = true
-  try {
-    const res = await requestRoleSwitch(order.value.orderId, {
-      requested_role_mode: selectedMode.value,
-      to_user_id: partnerUserId.value,
-    })
-    if (res.success) {
-      showSwitchModal.value = false
-      uni.showToast({ title: '已发送切换请求', icon: 'success' })
-      // Reload order to get the pending request
+      // 失败多半是因为对方刚刚改变了订单状态，刷新到最新
       await loadOrder()
-    } else {
-      uni.showToast({ title: res.message || '请求失败', icon: 'none' })
     }
   } catch {
     uni.showToast({ title: '网络错误', icon: 'none' })
   } finally {
-    switchRequesting.value = false
+    acting.value = false
   }
 }
 
-async function handleConfirmSwitch() {
-  if (!pendingRequest.value || !order.value) return
-  try {
-    const res = await confirmRoleSwitch(order.value.orderId, pendingRequest.value.requestId)
-    if (res.success && res.data) {
-      order.value = res.data.order
-      uni.showToast({ title: '已同意切换', icon: 'success' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
+function setOrder(data: OrderDetail) {
+  order.value = data
 }
 
-async function handleRejectSwitch() {
-  if (!pendingRequest.value || !order.value) return
-  try {
-    const res = await rejectRoleSwitch(order.value.orderId, pendingRequest.value.requestId)
-    if (res.success && res.data) {
-      order.value = res.data.order
-      uni.showToast({ title: '已拒绝', icon: 'none' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
+const handleSubmit = () => runAction(() => submitOrder(orderId.value), '已提交', setOrder)
+const handleConfirm = () => runAction(() => confirmOrder(orderId.value), '已确认', setOrder)
+const handleStartCooking = () => runAction(() => startCooking(orderId.value), '开始做饭', setOrder)
+const handleComplete = () => runAction(() => completeOrder(orderId.value), '完成啦！', setOrder)
+const handleConfirmSwitch = () =>
+  runAction(() => confirmRoleSwitch(orderId.value), '已同意切换', (data) => setOrder(data.order))
+const handleRejectSwitch = () =>
+  runAction(() => rejectRoleSwitch(orderId.value), '已拒绝', (data) => setOrder(data.order))
+
+function handleCancel() {
+  uni.showModal({
+    title: '取消订单',
+    content: '取消后无法恢复，确定要取消这一餐吗？',
+    confirmText: '取消订单',
+    cancelText: '再想想',
+    success(res) {
+      if (res.confirm) runAction(() => cancelOrder(orderId.value), '已取消', setOrder)
+    },
+  })
+}
+
+function openSwitchModal() {
+  selectedMode.value = myRoleMode.value
+  showSwitchModal.value = true
+}
+
+function handleRequestSwitch() {
+  if (selectedMode.value === myRoleMode.value) return
+  runAction(
+    () => requestRoleSwitch(orderId.value, { requested_role_mode: selectedMode.value }),
+    '已发送请求',
+    async () => {
+      showSwitchModal.value = false
+      await loadOrder()
+    },
+  )
 }
 
 function goToShopping() {
@@ -700,6 +653,17 @@ function goToCooking() {
 }
 
 /* Action Bar */
+.cancel-link {
+  display: flex;
+  justify-content: center;
+  padding: 30rpx 0;
+}
+
+.cancel-link-text {
+  font-size: 26rpx;
+  color: #999;
+}
+
 .action-bar {
   position: fixed;
   bottom: 0;

@@ -52,27 +52,13 @@
       <text class="empty-text">暂无历史订单</text>
     </view>
     <view v-else>
-      <view
+      <OrderCard
         v-for="order in historyOrders"
         :key="order.orderId"
-        class="history-card"
-        @tap="goOrderDetail(order.orderId)"
-      >
-        <view class="history-header">
-          <text class="history-date">{{ formatDate(order.completedAt || order.createdAt) }}</text>
-          <text class="history-role">{{ roleLabel(order.roleMode) }}</text>
-        </view>
-        <view class="history-dishes">
-          <text
-            v-for="item in order.items"
-            :key="item.itemId"
-            class="history-dish-tag"
-          >
-            {{ item.dish.name }} x{{ item.quantity }}
-          </text>
-        </view>
-        <text class="history-arrow">></text>
-      </view>
+        :order="order"
+        :current-user-id="userStore.profile?.userId ?? 0"
+        @select="goOrderDetail"
+      />
     </view>
 
     <!-- Logout -->
@@ -93,6 +79,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { getOrderHistory, type OrderHistoryItem } from '../../api/order'
 import { getRandomDishes } from '../../api/dish'
+import OrderCard from '../../components/OrderCard.vue'
 
 const userStore = useUserStore()
 
@@ -109,47 +96,27 @@ const displayName = computed(() => {
 })
 
 const coupleStatus = computed(() => {
-  if (userStore.isBound()) {
-    return userStore.partner?.nickname
-      ? `与 ${userStore.partner.nickname} 绑定中`
-      : '已绑定情侣空间'
-  }
+  if (userStore.partner) return `已与 ${userStore.partner.nickname || '另一半'} 绑定`
+  if (userStore.isBound()) return '等待另一半加入'
   return '未绑定情侣空间'
 })
 
 onShow(async () => {
-  if (!userStore.isBound()) return
-  loading.value = true
+  // 只在首次加载时显示占位，之后静默刷新，避免列表闪烁
+  loading.value = historyOrders.value.length === 0
   try {
+    await userStore.ensureLoaded()
+    if (!userStore.isBound()) return
     const res = await getOrderHistory()
     if (res.success && res.data) {
       historyOrders.value = res.data
     }
   } catch {
-    // silently fail
+    uni.showToast({ title: '加载历史订单失败', icon: 'none' })
   } finally {
     loading.value = false
   }
 })
-
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr.endsWith('Z') ? dateStr : dateStr + 'Z')
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const hour = String(d.getHours()).padStart(2, '0')
-  const minute = String(d.getMinutes()).padStart(2, '0')
-  return `${month}-${day} ${hour}:${minute}`
-}
-
-function roleLabel(mode: string): string {
-  const map: Record<string, string> = {
-    self_order_partner_cook: '我点TA做',
-    partner_order_self_cook: 'TA点我做',
-    together: '一起做',
-    self_order_self_cook: '自己做',
-  }
-  return map[mode] || mode
-}
 
 function goCouplePage() {
   uni.navigateTo({ url: '/pages/couple/index' })
@@ -296,58 +263,6 @@ function handleLogout() {
 .empty-text {
   font-size: 26rpx;
   color: #ccc;
-}
-
-.history-card {
-  background-color: #fff;
-  margin-bottom: 16rpx;
-  padding: 24rpx 30rpx;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  position: relative;
-}
-
-.history-header {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12rpx;
-}
-
-.history-date {
-  font-size: 26rpx;
-  color: #666;
-}
-
-.history-role {
-  font-size: 22rpx;
-  color: #ff6b81;
-  background-color: #fff0f3;
-  padding: 4rpx 16rpx;
-  border-radius: 20rpx;
-}
-
-.history-dishes {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-}
-
-.history-dish-tag {
-  font-size: 24rpx;
-  color: #555;
-  background-color: #f5f5f5;
-  padding: 6rpx 16rpx;
-  border-radius: 8rpx;
-}
-
-.history-arrow {
-  font-size: 32rpx;
-  color: #ccc;
-  margin-left: 16rpx;
 }
 
 .logout-section {
