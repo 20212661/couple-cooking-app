@@ -8,6 +8,7 @@ import { after, before, test } from 'node:test';
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'couple-cooking-test-'));
 process.env.DB_PATH = path.join(tmpDir, 'test.db');
+delete process.env.UPLOAD_DIR;
 delete process.env.WX_APPID;
 delete process.env.WX_SECRET;
 
@@ -382,6 +383,70 @@ test('不能访问其他情侣空间的数据', async () => {
     (await call(token, 'PUT', `/cooking-steps/${order.cookingSteps[0].stepId}/check`, { checked: true })).status,
     404,
   );
+});
+
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+async function upload(token: string, data: Buffer | null, filename = 'a.png'): Promise<ApiResult> {
+  const form = new FormData();
+  if (data) form.append('file', new Blob([new Uint8Array(data)], { type: 'image/png' }), filename);
+  const res = await fetch(`${baseUrl}/uploads`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form,
+  });
+  return { status: res.status, ...(await res.json() as Omit<ApiResult, 'status'>) };
+}
+
+test('上传图片并用于菜品，图片可以访问', async () => {
+  const { a } = await createCouple();
+  const uploaded = await upload(a.token, PNG, '../../evil.html');
+  assert.equal(uploaded.status, 201, uploaded.message);
+  assert.match(uploaded.data.url, /^\/uploads\/[0-9a-f]{32}\.png$/, '扩展名取自文件内容而不是文件名');
+
+  const image = await fetch(baseUrl.replace(/\/api$/, uploaded.data.url));
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  assert.equal(image.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), PNG);
+
+  const dish = await call(a.token, 'POST', '/dishes', { ...NEW_DISH, imageUrl: uploaded.data.url });
+  assert.equal(dish.data.imageUrl, uploaded.data.url);
+  const cleared = await call(a.token, 'PUT', `/dishes/${dish.data.dishId}`, { ...NEW_DISH, imageUrl: '' });
+  assert.equal(cleared.data.imageUrl, '');
+});
+
+test('拒绝未登录、非图片、过大的上传，以及外部图片地址', async () => {
+  const { a } = await createCouple();
+  assert.equal((await upload('', PNG)).status, 401);
+  assert.equal((await upload(a.token, null)).status, 400);
+  assert.equal((await upload(a.token, Buffer.from('<script>alert(1)</script>'))).status, 400);
+  const large = await upload(a.token, Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]));
+  assert.equal(large.status, 400);
+  assert.match(large.message ?? '', /5MB/);
+
+  for (const imageUrl of ['https://example.com/a.png', '/uploads/../app.db', 123]) {
+    assert.equal((await call(a.token, 'POST', '/dishes', { ...NEW_DISH, imageUrl })).status, 400);
+  }
+  const root = baseUrl.replace(/\/api$/, '');
+  assert.equal((await fetch(`${root}/uploads/..%2ftest.db`)).ok, false, '不能通过图片路径读到数据库');
+});
+
+test('修改昵称和头像，另一半能看到', async () => {
+  const { a, b } = await createCouple();
+  const { data: { url } } = await upload(a.token, PNG);
+  const updated = await call(a.token, 'PUT', '/user/profile', { nickname: ' 小厨 ', avatarUrl: url });
+  assert.equal(updated.data.nickname, '小厨');
+  assert.equal(updated.data.avatarUrl, url);
+
+  // 不传头像时保留原来的
+  await call(a.token, 'PUT', '/user/profile', { nickname: '大厨' });
+  const { partner } = (await call(b.token, 'GET', '/couple/current')).data;
+  assert.deepEqual([partner.nickname, partner.avatarUrl], ['大厨', url]);
+
+  assert.equal((await call(a.token, 'PUT', '/user/profile', { nickname: ' ' })).status, 400);
+  assert.equal((await call(a.token, 'PUT', '/user/profile', { nickname: 'x'.repeat(21) })).status, 400);
+  assert.equal((await call(a.token, 'PUT', '/user/profile', { nickname: 'x', avatarUrl: 'http://a/b.png' })).status, 400);
 });
 
 test('无请求体、未知路由、未认证都返回 JSON 错误而不是 500', async () => {

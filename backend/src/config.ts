@@ -1,9 +1,16 @@
+import path from 'path';
+
 const isProduction = process.env.NODE_ENV === 'production';
 
 const DEV_JWT_SECRET = 'dev-secret-change-in-production';
 
+const dbPath = process.env.DB_PATH ?? path.join(__dirname, '..', 'data', 'app.db');
+
 export const config = {
   isProduction,
+  dbPath,
+  /** 用户上传的图片，默认放在数据库旁边，备份时一起带走 */
+  uploadDir: path.resolve(process.env.UPLOAD_DIR ?? path.join(path.dirname(dbPath), 'uploads')),
   jwtSecret: process.env.JWT_SECRET || DEV_JWT_SECRET,
   wxAppId: process.env.WX_APPID ?? '',
   wxSecret: process.env.WX_SECRET ?? '',

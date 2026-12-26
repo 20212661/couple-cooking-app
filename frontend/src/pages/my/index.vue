@@ -1,14 +1,27 @@
 <template>
   <view class="page">
     <!-- User Info Card -->
-    <view class="user-card">
-      <view class="avatar">
+    <view
+      class="user-card"
+      @tap="goProfile"
+    >
+      <image
+        v-if="userStore.profile?.avatarUrl"
+        class="avatar"
+        :src="resolveImageUrl(userStore.profile.avatarUrl)"
+        mode="aspectFill"
+      />
+      <view
+        v-else
+        class="avatar"
+      >
         <text class="avatar-text">{{ avatarLetter }}</text>
       </view>
       <view class="user-info">
         <text class="nickname">{{ displayName }}</text>
         <text class="couple-status">{{ coupleStatus }}</text>
       </view>
+      <text class="menu-arrow">></text>
     </view>
 
     <!-- Couple Space Info -->
@@ -79,6 +92,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { getOrderHistory, type OrderHistoryItem } from '../../api/order'
 import { getRandomDishes } from '../../api/dish'
+import { resolveImageUrl } from '../../api/request'
 import OrderCard from '../../components/OrderCard.vue'
 
 const userStore = useUserStore()
@@ -106,6 +120,8 @@ onShow(async () => {
   loading.value = historyOrders.value.length === 0
   try {
     await userStore.ensureLoaded()
+    // 另一半可能刚改了昵称或头像
+    if (userStore.partner) await userStore.fetchCoupleSpace()
     if (!userStore.isBound()) return
     const res = await getOrderHistory()
     if (res.success && res.data) {
@@ -117,6 +133,10 @@ onShow(async () => {
     loading.value = false
   }
 })
+
+function goProfile() {
+  uni.navigateTo({ url: '/pages/my/profile' })
+}
 
 function goCouplePage() {
   uni.navigateTo({ url: '/pages/couple/index' })

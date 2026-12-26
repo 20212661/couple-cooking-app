@@ -8,6 +8,31 @@
     </view>
 
     <template v-else>
+      <view
+        class="photo"
+        @tap="pickPhoto"
+      >
+        <image
+          v-if="form.imageUrl"
+          class="photo-image"
+          :src="resolveImageUrl(form.imageUrl)"
+          mode="aspectFill"
+        />
+        <text
+          v-else
+          class="photo-hint"
+        >
+          {{ uploading ? '上传中...' : '+ 添加照片（选填）' }}
+        </text>
+        <view
+          v-if="form.imageUrl"
+          class="photo-remove"
+          @tap.stop="form.imageUrl = ''"
+        >
+          <text class="photo-remove-text">{{ uploading ? '上传中...' : '移除照片' }}</text>
+        </view>
+      </view>
+
       <view class="card">
         <text class="label">菜名</text>
         <input
@@ -137,7 +162,7 @@
       <view class="bottom-bar">
         <view
           class="save-btn"
-          :class="{ disabled: saving }"
+          :class="{ disabled: saving || uploading }"
           @tap="handleSave"
         >
           <text class="save-btn-text">{{ saving ? '保存中...' : '保存' }}</text>
@@ -152,6 +177,8 @@ import { reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { createDish, getDishDetail, updateDish } from '../../api/dish'
 import type { DishInput } from '../../api/dish'
+import { resolveImageUrl } from '../../api/request'
+import { chooseImage, uploadImage } from '../../api/upload'
 import { DIFFICULTIES, DISH_CATEGORIES } from '../../utils/dish'
 
 // 数字输入框的值可能是字符串，统一在提交时转换
@@ -169,10 +196,12 @@ const newStep = (description = '', durationMinutes: NumberInput = '') => ({
 const dishId = ref(0)
 const loadState = ref<'loading' | 'ready' | 'error'>('ready')
 const saving = ref(false)
+const uploading = ref(false)
 
 const form = reactive({
   name: '',
   description: '',
+  imageUrl: '',
   category: DISH_CATEGORIES[0],
   difficulty: DIFFICULTIES[0],
   cookingTime: '' as NumberInput,
@@ -198,6 +227,7 @@ async function loadDish() {
     Object.assign(form, {
       name: data.name,
       description: data.description,
+      imageUrl: data.imageUrl,
       category: data.category,
       difficulty: data.difficulty,
       cookingTime: data.cookingTime || '',
@@ -207,6 +237,20 @@ async function loadDish() {
     loadState.value = 'ready'
   } catch {
     loadState.value = 'error'
+  }
+}
+
+async function pickPhoto() {
+  if (uploading.value) return
+  const filePath = await chooseImage()
+  if (!filePath) return
+  uploading.value = true
+  try {
+    form.imageUrl = await uploadImage(filePath)
+  } catch (err) {
+    uni.showToast({ title: err instanceof Error ? err.message : '图片上传失败', icon: 'none' })
+  } finally {
+    uploading.value = false
   }
 }
 
@@ -235,6 +279,7 @@ function buildInput(): DishInput | string {
   return {
     name: form.name.trim(),
     description: form.description.trim(),
+    imageUrl: form.imageUrl,
     category: form.category,
     difficulty: form.difficulty,
     cookingTime: Number(form.cookingTime) || 0,
@@ -244,7 +289,7 @@ function buildInput(): DishInput | string {
 }
 
 async function handleSave() {
-  if (saving.value) return
+  if (saving.value || uploading.value) return
   const input = buildInput()
   if (typeof input === 'string') {
     uni.showToast({ title: input, icon: 'none' })
@@ -289,6 +334,42 @@ async function handleSave() {
 .state-text {
   font-size: 28rpx;
   color: #999;
+}
+
+.photo {
+  position: relative;
+  height: 340rpx;
+  margin-bottom: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #fff;
+  border-radius: 16rpx;
+}
+
+.photo-image {
+  width: 100%;
+  height: 100%;
+}
+
+.photo-hint {
+  font-size: 28rpx;
+  color: #ff6b81;
+}
+
+.photo-remove {
+  position: absolute;
+  right: 20rpx;
+  bottom: 20rpx;
+  padding: 10rpx 24rpx;
+  background-color: rgba(0, 0, 0, 0.5);
+  border-radius: 28rpx;
+}
+
+.photo-remove-text {
+  font-size: 24rpx;
+  color: #fff;
 }
 
 .card {

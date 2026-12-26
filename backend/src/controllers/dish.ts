@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
+import { parseImageUrl } from '../utils/images';
 import type { Ingredient } from '../utils/ingredients';
 import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
 
@@ -128,6 +129,7 @@ const MAX_ROWS = 50;
 interface DishInput {
   name: string;
   description: string;
+  imageUrl: string;
   category: string;
   difficulty: string;
   cookingTime: number;
@@ -169,6 +171,7 @@ function parseDishInput(body: Record<string, unknown>): DishInput {
   return {
     name: parseText(body.name, '菜名', 30, true),
     description: parseText(body.description, '简介', 200),
+    imageUrl: parseImageUrl(body.imageUrl, '图片'),
     category: parseChoice(body.category, '分类', CATEGORIES),
     difficulty: parseChoice(body.difficulty, '难度', DIFFICULTIES),
     cookingTime: parseMinutes(body.cookingTime, '烹饪时间'),
@@ -208,7 +211,7 @@ function replaceDishParts(db: Database.Database, dishId: number, input: DishInpu
 
 /**
  * POST /api/dishes
- * Body: { name, description?, category, difficulty, cookingTime?,
+ * Body: { name, description?, imageUrl?, category, difficulty, cookingTime?,
  *         ingredients?: [{ name, amount? }], steps?: [{ description, durationMinutes? }] }
  */
 export function createDish(req: Request, res: Response): void {
@@ -221,10 +224,11 @@ export function createDish(req: Request, res: Response): void {
 
   const dishId = db.transaction(() => {
     const result = db.prepare(
-      `INSERT INTO dishes (couple_space_id, name, description, category, difficulty, cooking_time, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO dishes (couple_space_id, name, description, image_url, category, difficulty, cooking_time, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
-      coupleSpaceId, input.name, input.description, input.category, input.difficulty, input.cookingTime, userId
+      coupleSpaceId, input.name, input.description, input.imageUrl,
+      input.category, input.difficulty, input.cookingTime, userId
     );
     const id = Number(result.lastInsertRowid);
     replaceDishParts(db, id, input);
@@ -249,8 +253,11 @@ export function updateDish(req: Request, res: Response): void {
 
   db.transaction(() => {
     db.prepare(
-      'UPDATE dishes SET name = ?, description = ?, category = ?, difficulty = ?, cooking_time = ? WHERE dish_id = ?'
-    ).run(input.name, input.description, input.category, input.difficulty, input.cookingTime, dishId);
+      'UPDATE dishes SET name = ?, description = ?, image_url = ?, category = ?, difficulty = ?, cooking_time = ? WHERE dish_id = ?'
+    ).run(
+      input.name, input.description, input.imageUrl,
+      input.category, input.difficulty, input.cookingTime, dishId
+    );
     replaceDishParts(db, dishId, input);
   })();
 

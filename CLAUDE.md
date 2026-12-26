@@ -62,6 +62,7 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 | `JWT_SECRET` * | 令牌签名密钥 |
 | `WX_APPID` * / `WX_SECRET` * | 微信小程序凭证。未设置时为开发模式，登录 code 直接当作 openid |
 | `DB_PATH` | SQLite 文件路径，默认 `backend/data/app.db` |
+| `UPLOAD_DIR` | 上传图片的目录，默认在数据库文件旁的 `uploads/`，部署和备份时要一起保留 |
 | `PORT` | 监听端口，默认 3000 |
 
 前端：`VITE_API_BASE_URL`，见 `frontend/.env.example`。
@@ -105,4 +106,5 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 组件自定义事件不要命名为 `tap`，小程序中会与原生 tap 重复触发
 - 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`
 - 删除菜品只标记 `dishes.archived = 1`（历史订单会引用），查询可选菜品时要带 `archived = 0`
+- 图片先传到 `POST /api/uploads`，数据库只存返回的相对路径；前端显示时用 `resolveImageUrl` 拼上服务器地址
 - 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`

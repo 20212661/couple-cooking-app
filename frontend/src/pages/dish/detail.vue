@@ -14,7 +14,7 @@
         <image
           v-if="dish.imageUrl"
           class="hero-image"
-          :src="dish.imageUrl"
+          :src="resolveImageUrl(dish.imageUrl)"
           mode="aspectFill"
         />
         <view
@@ -33,7 +33,10 @@
             <view class="tag">
               <text class="tag-text">{{ difficultyIcon }} {{ dish.difficulty }}</text>
             </view>
-            <view class="tag">
+            <view
+              v-if="dish.cookingTime"
+              class="tag"
+            >
               <text class="tag-text">⏱ {{ dish.cookingTime }}分钟</text>
             </view>
           </view>
@@ -153,6 +156,7 @@ import { ref, computed } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { deleteDish, getDishDetail } from '../../api/dish'
 import type { DishDetail } from '../../api/dish'
+import { resolveImageUrl } from '../../api/request'
 import { getCurrentOrder, createOrder, updateOrderItems } from '../../api/order'
 import { useUserStore } from '../../stores/user'
 

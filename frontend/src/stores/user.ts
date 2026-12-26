@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { UnauthorizedError } from '../api/request'
-import { wechatLogin, getProfile } from '../api/auth'
+import { wechatLogin, getProfile, updateProfile } from '../api/auth'
 import { getCurrentCoupleSpace } from '../api/couple'
 
 interface UserProfile {
@@ -92,6 +92,19 @@ export const useUserStore = defineStore('user', () => {
     })
   }
 
+  /** 保存昵称和头像 */
+  async function saveProfile(nickname: string, avatarUrl: string) {
+    const res = await updateProfile({ nickname, avatarUrl })
+    if (!res.success || !res.data) {
+      throw new Error(res.message || '保存失败')
+    }
+    setProfile({
+      userId: res.data.userId,
+      nickname: res.data.nickname,
+      avatarUrl: res.data.avatarUrl,
+    })
+  }
+
   /** Fetch couple space info from server */
   async function fetchCoupleSpace() {
     const res = await getCurrentCoupleSpace()
@@ -156,6 +169,7 @@ export const useUserStore = defineStore('user', () => {
     isBound,
     login,
     fetchProfile,
+    saveProfile,
     fetchCoupleSpace,
     ensureLoaded,
     initUser,

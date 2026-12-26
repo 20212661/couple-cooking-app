@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { createCoupleSpace, bindCoupleSpace } from '../../api/couple'
+import { resolveImageUrl } from '../../api/request'
 
 const userStore = useUserStore()
 const loading = ref(false)
@@ -102,7 +103,7 @@ function goToHome() {
           <image
             v-if="userStore.partner.avatarUrl"
             class="partner-avatar"
-            :src="userStore.partner.avatarUrl"
+            :src="resolveImageUrl(userStore.partner.avatarUrl)"
             mode="aspectFill"
           />
           <view

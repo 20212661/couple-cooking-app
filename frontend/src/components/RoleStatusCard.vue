@@ -3,7 +3,16 @@
     <view class="role-section">
       <text class="role-label">点餐者</text>
       <view class="role-user">
-        <view class="avatar-wrap">
+        <image
+          v-if="dinerAvatar"
+          class="avatar-wrap"
+          :src="dinerAvatar"
+          mode="aspectFill"
+        />
+        <view
+          v-else
+          class="avatar-wrap"
+        >
           <text class="avatar-text">{{ dinerInitial }}</text>
         </view>
         <text class="user-name">{{ dinerName }}</text>
@@ -15,7 +24,16 @@
     <view class="role-section">
       <text class="role-label">做饭者</text>
       <view class="role-user">
-        <view class="avatar-wrap cook">
+        <image
+          v-if="cookAvatar"
+          class="avatar-wrap"
+          :src="cookAvatar"
+          mode="aspectFill"
+        />
+        <view
+          v-else
+          class="avatar-wrap cook"
+        >
           <text class="avatar-text">{{ cookInitial }}</text>
         </view>
         <text class="user-name">{{ cookName }}</text>
@@ -26,6 +44,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { resolveImageUrl } from '../api/request'
 
 const props = defineProps<{
   roleMode: string
@@ -33,8 +52,10 @@ const props = defineProps<{
   cookUserId: number | null
   currentUserNickname: string
   currentUserId: number
+  currentUserAvatar: string
   partnerNickname: string
   partnerUserId: number
+  partnerAvatar: string
 }>()
 
 const dinerName = computed(() => {
@@ -50,6 +71,16 @@ const cookName = computed(() => {
   if (props.cookUserId === props.partnerUserId) return props.partnerNickname
   return '—'
 })
+
+function avatarOf(userId: number | null): string {
+  if (userId === null) return ''
+  if (userId === props.currentUserId) return resolveImageUrl(props.currentUserAvatar)
+  if (userId === props.partnerUserId) return resolveImageUrl(props.partnerAvatar)
+  return ''
+}
+
+const dinerAvatar = computed(() => avatarOf(props.dinerUserId))
+const cookAvatar = computed(() => avatarOf(props.cookUserId))
 
 const dinerInitial = computed(() => {
   const name = dinerName.value

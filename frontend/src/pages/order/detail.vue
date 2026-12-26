@@ -40,8 +40,10 @@
         :cook-user-id="order.cookUserId"
         :current-user-nickname="userStore.profile?.nickname ?? '我'"
         :current-user-id="userStore.profile?.userId ?? 0"
+        :current-user-avatar="userStore.profile?.avatarUrl ?? ''"
         :partner-nickname="userStore.partner?.nickname ?? 'TA'"
         :partner-user-id="userStore.partner?.userId ?? 0"
+        :partner-avatar="userStore.partner?.avatarUrl ?? ''"
       />
 
       <!-- Pending Role Switch Request - I am the target (partner being asked) -->

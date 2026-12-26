@@ -27,6 +27,12 @@
       }
     },
     {
+      "path": "pages/my/profile",
+      "style": {
+        "navigationBarTitleText": "个人资料"
+      }
+    },
+    {
       "path": "pages/couple/index",
       "style": {
         "navigationBarTitleText": "情侣绑定"

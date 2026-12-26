@@ -34,3 +34,12 @@ export function getProfile() {
     url: '/user/profile',
   })
 }
+
+/** PUT /api/user/profile — 修改昵称和头像 */
+export function updateProfile(data: { nickname: string; avatarUrl: string }) {
+  return request<ProfileData>({
+    url: '/user/profile',
+    method: 'PUT',
+    data,
+  })
+}

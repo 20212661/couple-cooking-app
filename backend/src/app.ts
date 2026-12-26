@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import { config } from './config';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { router as indexRouter } from './routes/index';
 import { router as authRouter } from './routes/auth';
@@ -9,6 +10,7 @@ import { router as dishRouter } from './routes/dish';
 import { router as orderRouter } from './routes/order';
 import { router as shoppingItemRouter } from './routes/shoppingItem';
 import { router as cookingStepRouter } from './routes/cookingStep';
+import { router as uploadRouter } from './routes/upload';
 
 const app = express();
 
@@ -30,6 +32,15 @@ app.use('/api/dishes', dishRouter);
 app.use('/api/orders', orderRouter);
 app.use('/api/shopping-items', shoppingItemRouter);
 app.use('/api/cooking-steps', cookingStepRouter);
+app.use('/api/uploads', uploadRouter);
+
+// 已上传的图片。文件名是随机的且内容不会改变，可以长期缓存
+app.use('/uploads', express.static(config.uploadDir, {
+  index: false,
+  immutable: true,
+  maxAge: '365d',
+  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+}));
 
 // 健康检查
 app.get('/health', (_req, res) => {

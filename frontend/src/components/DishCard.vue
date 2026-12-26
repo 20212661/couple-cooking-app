@@ -7,7 +7,7 @@
       <image
         v-if="dish.imageUrl"
         class="dish-image"
-        :src="dish.imageUrl"
+        :src="resolveImageUrl(dish.imageUrl)"
         mode="aspectFill"
       />
       <view
@@ -24,7 +24,10 @@
           <text class="meta-icon">{{ difficultyIcon }}</text>
           <text class="meta-text">{{ dish.difficulty }}</text>
         </view>
-        <view class="meta-item">
+        <view
+          v-if="dish.cookingTime"
+          class="meta-item"
+        >
           <text class="meta-icon">⏱</text>
           <text class="meta-text">{{ dish.cookingTime }}分钟</text>
         </view>
@@ -36,6 +39,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { DishItem } from '../api/dish'
+import { resolveImageUrl } from '../api/request'
 
 const props = defineProps<{
   dish: DishItem

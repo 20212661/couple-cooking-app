@@ -51,6 +51,8 @@ export function getDishDetail(id: number) {
 export interface DishInput {
   name: string
   description: string
+  /** uploadImage 返回的相对路径，空字符串表示没有图片 */
+  imageUrl: string
   category: string
   difficulty: string
   cookingTime: number

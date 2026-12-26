@@ -147,7 +147,7 @@
           >
             <view class="review-dish-info">
               <text class="review-dish-name">{{ item.name }}</text>
-              <text class="review-dish-meta">{{ item.difficulty }} · {{ item.cookingTime }}分钟</text>
+              <text class="review-dish-meta">{{ item.difficulty }}{{ item.cookingTime ? ` · ${item.cookingTime}分钟` : '' }}</text>
             </view>
             <view class="review-qty-control">
               <view
