@@ -519,7 +519,7 @@ function openTask(page: string) {
   padding: 28rpx;
   margin-top: 24rpx;
   background-color: var(--surface);
-  border: 2px solid var(--accent);
+  border: 2px solid var(--highlight);
   border-radius: var(--radius);
 }
 

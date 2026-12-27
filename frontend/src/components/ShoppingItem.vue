@@ -145,7 +145,7 @@ function confirmEdit() {
   padding: 4rpx 0;
   font-size: 30rpx;
   color: var(--ink);
-  border-bottom: 1px solid var(--accent);
+  border-bottom: 1px solid var(--highlight);
 }
 
 .item-actions {

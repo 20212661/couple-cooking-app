@@ -157,7 +157,7 @@ function handleButton() {
   height: 100rpx;
   background-color: var(--ink);
   border-radius: 50rpx;
-  box-shadow: 0 10rpx 30rpx rgba(43, 32, 35, 0.25);
+  box-shadow: 0 10rpx 30rpx rgba(0, 0, 0, 0.2);
 }
 
 .cart-bar.above-tab-bar {
@@ -227,8 +227,8 @@ function handleButton() {
   font-size: 30rpx;
   font-weight: 700;
   line-height: 100rpx;
-  color: #ffffff;
-  background: var(--accent-grad);
+  color: var(--on-primary);
+  background: var(--primary);
   border-radius: 0 50rpx 50rpx 0;
 }
 

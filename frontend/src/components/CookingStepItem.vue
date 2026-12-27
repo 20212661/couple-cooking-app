@@ -127,7 +127,7 @@ const emit = defineEmits<{
 }
 
 .cooking-step.next .check-btn {
-  border-color: var(--accent);
+  border-color: var(--highlight);
 }
 
 .cooking-step.checked .check-btn {

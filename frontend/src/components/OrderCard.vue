@@ -114,7 +114,7 @@ const roleLabel = computed(() => roleLabelForUser(props.order, props.currentUser
   font-weight: 600;
   line-height: 54rpx;
   color: var(--accent);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--highlight);
   border-radius: 28rpx;
 }
 </style>

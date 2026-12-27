@@ -81,12 +81,12 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "情侣做饭",
-    "navigationBarBackgroundColor": "#ffdfe1",
-    "backgroundColor": "#f8f4f2"
+    "navigationBarBackgroundColor": "#ffe686",
+    "backgroundColor": "#f5f5f5"
   },
   "tabBar": {
-    "color": "#807275",
-    "selectedColor": "#d9345a",
+    "color": "#737373",
+    "selectedColor": "#c94208",
     "borderStyle": "black",
     "backgroundColor": "#ffffff",
     "list": [

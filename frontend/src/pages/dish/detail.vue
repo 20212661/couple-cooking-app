@@ -251,8 +251,8 @@ async function removeDish() {
   font-size: 27rpx;
   font-weight: 600;
   line-height: 64rpx;
-  color: #ffffff;
-  background: var(--accent-grad);
+  color: var(--on-primary);
+  background: var(--primary);
   border-radius: 32rpx;
 }
 
@@ -305,8 +305,8 @@ async function removeDish() {
   font-weight: 700;
   line-height: 44rpx;
   text-align: center;
-  color: var(--ink);
-  background-color: var(--sun);
+  color: var(--on-primary);
+  background: var(--primary);
   border-radius: 50%;
 }
 

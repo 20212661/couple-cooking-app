@@ -408,7 +408,7 @@ async function handleSave() {
   font-weight: 600;
   color: var(--accent);
   background-color: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--highlight);
 }
 
 .row {

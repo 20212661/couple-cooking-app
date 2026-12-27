@@ -120,7 +120,7 @@ function navigateAfterLogin() {
   justify-content: center;
   min-height: 100vh;
   padding: 80rpx 56rpx;
-  background: linear-gradient(180deg, #ffc9d0 0, var(--wash) 30%, var(--bg) 75%);
+  background: linear-gradient(180deg, var(--wash-deep) 0, var(--wash) 30%, var(--bg) 75%);
 }
 
 .login-header {

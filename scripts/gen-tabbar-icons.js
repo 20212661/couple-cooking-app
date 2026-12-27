@@ -69,7 +69,7 @@ function createPNG(width, height, colorFn) {
 const OUT_DIR = path.join(__dirname, '..', 'frontend', 'src', 'static', 'tabbar')
 const STROKE = 4.5
 
-const COLOR = [0x80, 0x72, 0x75]
+const COLOR = [0x73, 0x73, 0x73]
 
 // 以下函数返回点 (x, y) 到图形轮廓的距离
 function toSegment(x, y, x1, y1, x2, y2) {

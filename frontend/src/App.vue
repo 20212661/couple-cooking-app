@@ -22,28 +22,33 @@ onLaunch(async () => {
  */
 page {
   /* 底色与文字 */
-  --bg: #f8f4f2;
-  /* 页面顶部的浅粉色，要和 pages.json 的导航栏颜色一致 */
-  --wash: #ffdfe1;
+  --bg: #f5f5f5;
+  /* 页面顶部的浅黄色，要和 pages.json 的导航栏颜色一致 */
+  --wash: #ffe686;
+  /* 首页和登录页最顶部，比 --wash 深一档 */
+  --wash-deep: #ffd83d;
   --surface: #ffffff;
-  --fill: #f7f0ee;
-  --line: #f2e9e6;
-  --control: #a08f90;
-  --ink: #2b2023;
-  --ink-2: #6a5c5f;
-  --ink-3: #807275;
-  /* 莓果粉：主要操作、当前进度和「我」；蓝色：另一半；绿色：已完成 */
-  --accent: #d9345a;
-  --accent-soft: #ffebee;
-  --accent-grad: linear-gradient(90deg, #f0506e, #d9345a);
+  --fill: #f6f6f6;
+  --line: #eeeeee;
+  --control: #999999;
+  --ink: #222222;
+  --ink-2: #595959;
+  --ink-3: #737373;
+  /* 明黄：按钮、进度条，上面的文字用 --on-primary */
+  --primary: linear-gradient(90deg, #ffdf4f, #ffca1a);
+  --on-primary: #222222;
+  /* 橙色：当前进度、选中状态和「我」；文字用较深的 --accent，线条和色块用 --highlight */
+  --accent: #c94208;
+  --highlight: #ff7a1a;
+  --accent-soft: #fff1e0;
+  /* 蓝色：另一半；绿色：已完成 */
   --partner: #2c6acb;
   --partner-soft: #e7f0ff;
   --done: #1c7f57;
   --done-soft: #e3f6ec;
-  --sun: #ffd451;
   --danger: #c4302b;
   --radius: 28rpx;
-  --shadow: 0 6rpx 24rpx rgba(120, 50, 60, 0.07);
+  --shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
 
   background-color: var(--bg);
   color: var(--ink);
@@ -126,8 +131,8 @@ page {
 }
 
 .ui-btn.primary {
-  color: #ffffff;
-  background: var(--accent-grad);
+  color: var(--on-primary);
+  background: var(--primary);
 }
 
 .ui-btn.grow {
@@ -146,8 +151,8 @@ page {
 }
 
 .ui-btn.primary[disabled] {
-  color: #ffffff;
-  background: var(--accent-grad);
+  color: var(--on-primary);
+  background: var(--primary);
 }
 
 /* 固定在底部的操作栏 */
@@ -162,7 +167,7 @@ page {
   gap: 20rpx;
   padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
   background-color: var(--surface);
-  box-shadow: 0 -6rpx 24rpx rgba(120, 50, 60, 0.07);
+  box-shadow: 0 -6rpx 24rpx rgba(0, 0, 0, 0.05);
 }
 
 /* 从底部弹出的面板 */
@@ -175,7 +180,7 @@ page {
   z-index: 1000;
   display: flex;
   align-items: flex-end;
-  background-color: rgba(43, 32, 35, 0.5);
+  background-color: rgba(0, 0, 0, 0.5);
 }
 
 .ui-sheet {

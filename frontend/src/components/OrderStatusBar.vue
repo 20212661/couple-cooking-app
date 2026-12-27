@@ -101,7 +101,7 @@ const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status 
 
 .status-step.done .step-line,
 .status-step.current .step-line {
-  background-color: var(--accent);
+  background-color: var(--highlight);
 }
 
 .status-step.done .step-dot {
@@ -110,7 +110,7 @@ const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status 
 
 .status-step.current .step-dot {
   background-color: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--highlight);
 }
 
 .status-step.done .step-icon,
@@ -136,7 +136,7 @@ const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status 
 
 .compact .status-step.done .step-dot,
 .compact .status-step.current .step-dot {
-  background-color: var(--accent);
+  background-color: var(--highlight);
 }
 
 .compact .status-step.current .step-dot {

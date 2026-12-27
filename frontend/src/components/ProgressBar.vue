@@ -29,7 +29,7 @@ const percent = computed(() => (props.total === 0 ? 0 : Math.round((props.done /
 
 .progress-fill {
   height: 100%;
-  background: var(--accent-grad);
+  background: var(--primary);
   border-radius: 7rpx;
   transition: width 0.3s;
 }

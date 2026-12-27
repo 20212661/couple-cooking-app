@@ -235,7 +235,7 @@ onShow(() => {
   height: calc(100vh - var(--window-top) - var(--window-bottom));
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #ffc9d0 0, var(--wash) 200rpx, var(--bg) 460rpx);
+  background: linear-gradient(180deg, var(--wash-deep) 0, var(--wash) 200rpx, var(--bg) 460rpx);
 }
 
 .header {
@@ -318,7 +318,7 @@ onShow(() => {
   height: 36rpx;
   margin-top: -18rpx;
   content: '';
-  background-color: var(--accent);
+  background-color: var(--highlight);
   border-radius: 0 8rpx 8rpx 0;
 }
 

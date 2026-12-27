@@ -49,7 +49,7 @@ defineEmits<{
 
 .mode-card.active {
   background-color: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--highlight);
 }
 
 .mode-icon {
