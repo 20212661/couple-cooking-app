@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="ui-page">
     <view class="avatar-section">
       <!-- 微信不再提供直接获取头像昵称的接口，需要用户主动选择 -->
       <!-- #ifdef MP-WEIXIN -->
@@ -8,18 +8,11 @@
         open-type="chooseAvatar"
         @chooseavatar="onChooseAvatar"
       >
-        <image
-          v-if="avatarUrl"
-          class="avatar"
-          :src="resolveImageUrl(avatarUrl)"
-          mode="aspectFill"
+        <UserAvatar
+          size="large"
+          :url="avatarUrl"
+          :name="nickname"
         />
-        <view
-          v-else
-          class="avatar avatar-placeholder"
-        >
-          <text class="avatar-letter">{{ nickname.charAt(0) || '用' }}</text>
-        </view>
       </button>
       <!-- #endif -->
       <!-- #ifndef MP-WEIXIN -->
@@ -27,42 +20,33 @@
         class="avatar-btn"
         @tap="pickAvatar"
       >
-        <image
-          v-if="avatarUrl"
-          class="avatar"
-          :src="resolveImageUrl(avatarUrl)"
-          mode="aspectFill"
+        <UserAvatar
+          size="large"
+          :url="avatarUrl"
+          :name="nickname"
         />
-        <view
-          v-else
-          class="avatar avatar-placeholder"
-        >
-          <text class="avatar-letter">{{ nickname.charAt(0) || '用' }}</text>
-        </view>
       </view>
       <!-- #endif -->
-      <text class="avatar-hint">{{ uploading ? '上传中...' : '点击更换头像' }}</text>
+      <text class="ui-hint">{{ uploading ? '上传中...' : '点击更换头像' }}</text>
     </view>
 
-    <view class="card">
-      <text class="label">昵称</text>
-      <!-- 微信的昵称键盘选中昵称时不一定触发 input 事件，失焦时再同步一次 -->
-      <input
-        v-model="nickname"
-        class="input"
-        type="nickname"
-        maxlength="20"
-        placeholder="另一半会看到这个名字"
-        @blur="onNicknameBlur"
-      >
-    </view>
+    <text class="label">昵称</text>
+    <!-- 微信的昵称键盘选中昵称时不一定触发 input 事件，失焦时再同步一次 -->
+    <input
+      v-model="nickname"
+      class="ui-input input"
+      type="nickname"
+      maxlength="20"
+      placeholder="另一半会看到这个名字"
+      @blur="onNicknameBlur"
+    >
 
     <view
-      class="save-btn"
+      class="ui-btn primary save-btn"
       :class="{ disabled: saving || uploading }"
       @tap="handleSave"
     >
-      <text class="save-btn-text">{{ saving ? '保存中...' : '保存' }}</text>
+      <text>{{ saving ? '保存中...' : '保存' }}</text>
     </view>
   </view>
 </template>
@@ -70,11 +54,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { resolveImageUrl } from '../../api/request'
 import { uploadImage } from '../../api/upload'
 // #ifndef MP-WEIXIN
 import { chooseImage } from '../../api/upload'
 // #endif
+import UserAvatar from '../../components/UserAvatar.vue'
 import { useUserStore } from '../../stores/user'
 
 const userStore = useUserStore()
@@ -144,99 +128,41 @@ async function handleSave() {
 </script>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  box-sizing: border-box;
-  padding: 60rpx 30rpx;
-  background-color: #f5f5f5;
-}
-
 .avatar-section {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 50rpx;
+  gap: 20rpx;
+  padding: 40rpx 0 48rpx;
 }
 
 .avatar-btn {
-  width: 160rpx;
-  height: 160rpx;
+  width: 168rpx;
+  height: 168rpx;
   padding: 0;
   margin: 0;
-  line-height: 1;
-  border-radius: 50%;
   overflow: hidden;
+  line-height: 1;
   background: none;
+  border-radius: 50%;
 }
 
 .avatar-btn::after {
   border: none;
 }
 
-.avatar {
-  display: block;
-  width: 160rpx;
-  height: 160rpx;
-}
-
-.avatar-placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #ff6b81;
-}
-
-.avatar-letter {
-  font-size: 64rpx;
-  font-weight: bold;
-  color: #fff;
-}
-
-.avatar-hint {
-  margin-top: 20rpx;
-  font-size: 24rpx;
-  color: #999;
-}
-
-.card {
-  padding: 30rpx;
-  background-color: #fff;
-  border-radius: 16rpx;
-}
-
 .label {
   display: block;
   margin-bottom: 12rpx;
   font-size: 26rpx;
-  color: #666;
+  color: var(--ink-2);
 }
 
 .input {
-  height: 76rpx;
-  padding: 0 20rpx;
-  box-sizing: border-box;
-  font-size: 28rpx;
-  background-color: #f7f7f7;
-  border-radius: 12rpx;
+  background-color: var(--surface);
 }
 
 .save-btn {
-  height: 88rpx;
-  margin-top: 50rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #ff6b81;
-  border-radius: 44rpx;
-}
-
-.save-btn.disabled {
-  opacity: 0.5;
-}
-
-.save-btn-text {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #fff;
+  margin-top: 48rpx;
 }
 </style>

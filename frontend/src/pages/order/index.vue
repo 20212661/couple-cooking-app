@@ -1,50 +1,47 @@
 <template>
-  <view class="page">
-    <!-- Current Order -->
-    <view class="section-title">
-      <text class="section-title-text">当前订单</text>
-    </view>
-    <view
-      v-if="currentOrder"
-      @tap="goDetail(currentOrder.orderId)"
-    >
-      <OrderStatusBar :status="currentOrder.status" />
-      <!-- 点击由外层统一处理 -->
-      <OrderCard
+  <view class="ui-page">
+    <text class="ui-h2">这一餐</text>
+    <view class="current">
+      <MealCard
+        v-if="currentOrder"
         :order="currentOrder"
         :current-user-id="currentUserId"
+        @select="goDetail"
       />
-    </view>
-    <view
-      v-else
-      class="empty-box"
-    >
-      <text class="empty-text">{{ emptyCurrentText }}</text>
       <view
-        v-if="loaded"
-        class="create-btn"
-        @tap="goCreate"
+        v-else
+        class="ui-card empty"
       >
-        <text class="create-btn-text">去下单</text>
+        <text class="ui-hint">{{ emptyCurrentText }}</text>
+        <view
+          v-if="loaded"
+          class="ui-btn primary create-btn"
+          @tap="goCreate"
+        >
+          <text>去下单</text>
+        </view>
       </view>
     </view>
 
-    <!-- History -->
-    <view class="section-title">
-      <text class="section-title-text">历史订单</text>
-    </view>
-    <OrderCard
-      v-for="order in historyOrders"
-      :key="order.orderId"
-      :order="order"
-      :current-user-id="currentUserId"
-      @select="goDetail"
-    />
-    <view
-      v-if="historyOrders.length === 0"
-      class="empty-box"
-    >
-      <text class="empty-text">{{ loaded ? '暂无历史订单' : '加载中...' }}</text>
+    <view class="ui-section">
+      <text class="ui-h2">历史订单</text>
+      <text
+        v-if="historyOrders.length === 0"
+        class="ui-hint"
+      >
+        {{ loaded ? '暂无历史订单' : '加载中...' }}
+      </text>
+      <view
+        v-for="order in historyOrders"
+        :key="order.orderId"
+        class="history-row"
+      >
+        <OrderCard
+          :order="order"
+          :current-user-id="currentUserId"
+          @select="goDetail"
+        />
+      </view>
     </view>
   </view>
 </template>
@@ -54,8 +51,8 @@ import { computed, ref } from 'vue'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import { getCurrentOrder, getOrderHistory } from '../../api/order'
 import type { OrderDetail, OrderHistoryItem } from '../../api/order'
+import MealCard from '../../components/MealCard.vue'
 import OrderCard from '../../components/OrderCard.vue'
-import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
 
@@ -117,44 +114,27 @@ onPullDownRefresh(async () => {
 </script>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  background-color: #f5f5f5;
-  padding-bottom: 20rpx;
+.current {
+  margin-top: 20rpx;
 }
 
-.section-title {
-  padding: 30rpx 30rpx 16rpx;
-}
-
-.section-title-text {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333;
-}
-
-.empty-box {
+.empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 60rpx 0;
-  background-color: #fff;
-}
-
-.empty-text {
-  font-size: 28rpx;
-  color: #999;
+  gap: 28rpx;
+  padding: 56rpx 32rpx;
 }
 
 .create-btn {
-  margin-top: 30rpx;
-  padding: 16rpx 60rpx;
-  border-radius: 40rpx;
-  background-color: #ff6b81;
+  width: 280rpx;
 }
 
-.create-btn-text {
-  font-size: 28rpx;
-  color: #fff;
+.history-row {
+  border-bottom: 1px solid var(--line);
+}
+
+.history-row:last-child {
+  border-bottom: none;
 }
 </style>

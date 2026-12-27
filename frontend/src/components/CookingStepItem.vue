@@ -1,18 +1,18 @@
 <template>
   <view
     class="cooking-step"
-    :class="{ checked: step.checked }"
+    :class="{ checked: step.checked, next: isNext }"
+    @tap="emit('toggle', step)"
   >
-    <!-- Step Number Circle -->
-    <view
-      class="step-number"
-      :class="{ active: step.checked }"
-    >
-      <text class="step-num-text">{{ step.stepNumber }}</text>
-    </view>
+    <text class="step-number">{{ step.stepNumber }}</text>
 
-    <!-- Step Content -->
     <view class="step-content">
+      <text
+        v-if="isNext"
+        class="step-tag"
+      >
+        下一步
+      </text>
       <text class="step-desc">{{ step.description }}</text>
       <text
         v-if="step.checkedAt"
@@ -22,13 +22,8 @@
       </text>
     </view>
 
-    <!-- Check Button -->
-    <view
-      class="check-btn"
-      :class="{ active: step.checked }"
-      @tap="emit('toggle', step)"
-    >
-      <text class="check-icon">{{ step.checked ? '✓' : '' }}</text>
+    <view class="check-btn">
+      <text v-if="step.checked">✓</text>
     </view>
   </view>
 </template>
@@ -39,6 +34,8 @@ import { formatClock } from '../utils/time'
 
 defineProps<{
   step: CookingStepData
+  /** 这道菜里第一个没做的步骤 */
+  isNext: boolean
 }>()
 
 const emit = defineEmits<{
@@ -49,85 +46,81 @@ const emit = defineEmits<{
 <style scoped>
 .cooking-step {
   display: flex;
-  align-items: center;
-  padding: 20rpx 24rpx;
-  background-color: #fff;
-  border-radius: 16rpx;
+  align-items: flex-start;
   gap: 20rpx;
+  padding: 26rpx 24rpx;
+  border-radius: 20rpx;
 }
 
-.cooking-step.checked {
-  opacity: 0.65;
+.cooking-step.next {
+  background-color: var(--accent-soft);
 }
 
 .step-number {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  background-color: #f0f0f0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
+  width: 40rpx;
+  font-family: var(--serif);
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 44rpx;
+  color: var(--ink-3);
 }
 
-.step-number.active {
-  background: linear-gradient(135deg, #ff6b81, #ff8e9e);
-}
-
-.step-num-text {
-  font-size: 26rpx;
-  font-weight: bold;
-  color: #999;
-}
-
-.step-number.active .step-num-text {
-  color: #fff;
+.cooking-step.next .step-number {
+  color: var(--accent);
 }
 
 .step-content {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
   min-width: 0;
 }
 
-.step-desc {
-  font-size: 28rpx;
-  color: #333;
-  line-height: 1.5;
+.step-tag {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: 23rpx;
+  font-weight: 500;
+  color: var(--accent);
 }
 
-.checked .step-desc {
-  text-decoration: line-through;
-  color: #999;
+.step-desc {
+  display: block;
+  font-size: 30rpx;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.cooking-step.checked .step-desc {
+  color: var(--ink-3);
 }
 
 .step-time {
-  font-size: 22rpx;
-  color: #ff6b81;
+  display: block;
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--done);
 }
 
 .check-btn {
-  width: 52rpx;
-  height: 52rpx;
-  border-radius: 50%;
-  border: 3rpx solid #ddd;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.check-btn.active {
-  background-color: #ff6b81;
-  border-color: #ff6b81;
-}
-
-.check-icon {
+  width: 48rpx;
+  height: 48rpx;
   font-size: 28rpx;
-  color: #fff;
-  font-weight: bold;
+  color: #ffffff;
+  border: 1px solid var(--control);
+  border-radius: 50%;
+}
+
+.cooking-step.next .check-btn {
+  border-color: var(--accent);
+}
+
+.cooking-step.checked .check-btn {
+  background-color: var(--done);
+  border-color: var(--done);
 }
 </style>

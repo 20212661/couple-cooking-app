@@ -1,10 +1,10 @@
 <template>
-  <view class="page">
+  <view class="ui-page with-bar">
     <view
       v-if="loadState !== 'ready'"
-      class="state-wrap"
+      class="ui-state"
     >
-      <text class="state-text">{{ loadState === 'loading' ? '加载中...' : '菜品不存在或加载失败' }}</text>
+      <text>{{ loadState === 'loading' ? '加载中...' : '菜品不存在或加载失败' }}</text>
     </view>
 
     <template v-else>
@@ -29,15 +29,15 @@
           class="photo-remove"
           @tap.stop="form.imageUrl = ''"
         >
-          <text class="photo-remove-text">{{ uploading ? '上传中...' : '移除照片' }}</text>
+          <text>{{ uploading ? '上传中...' : '移除照片' }}</text>
         </view>
       </view>
 
-      <view class="card">
+      <view class="ui-card card">
         <text class="label">菜名</text>
         <input
           v-model="form.name"
-          class="input"
+          class="ui-input"
           maxlength="30"
           placeholder="例如：可乐鸡翅"
         >
@@ -51,7 +51,7 @@
             :class="{ active: form.category === item }"
             @tap="form.category = item"
           >
-            <text class="chip-text">{{ item }}</text>
+            <text>{{ item }}</text>
           </view>
         </view>
 
@@ -64,14 +64,14 @@
             :class="{ active: form.difficulty === item }"
             @tap="form.difficulty = item"
           >
-            <text class="chip-text">{{ item }}</text>
+            <text>{{ item }}</text>
           </view>
         </view>
 
         <text class="label">烹饪时间（分钟）</text>
         <input
           v-model="form.cookingTime"
-          class="input"
+          class="ui-input"
           type="number"
           maxlength="4"
           placeholder="例如：30"
@@ -80,15 +80,15 @@
         <text class="label">简介（选填）</text>
         <input
           v-model="form.description"
-          class="input"
+          class="ui-input"
           maxlength="200"
           placeholder="一句话介绍这道菜"
         >
       </view>
 
-      <view class="card">
-        <text class="card-title">食材</text>
-        <text class="card-hint">下单后会按份数自动合并成买菜清单</text>
+      <view class="ui-card card">
+        <text class="ui-h2">食材</text>
+        <text class="ui-hint card-hint">下单后会按份数自动合并成买菜清单</text>
         <view
           v-for="(item, index) in form.ingredients"
           :key="item.key"
@@ -96,13 +96,13 @@
         >
           <input
             v-model="item.name"
-            class="input row-main"
+            class="ui-input row-main"
             maxlength="20"
             placeholder="食材"
           >
           <input
             v-model="item.amount"
-            class="input row-side"
+            class="ui-input row-side"
             maxlength="20"
             placeholder="用量，如 2个"
           >
@@ -110,20 +110,20 @@
             class="remove"
             @tap="form.ingredients.splice(index, 1)"
           >
-            <text class="remove-text">×</text>
+            <text>×</text>
           </view>
         </view>
         <view
           class="add-row"
           @tap="addIngredient"
         >
-          <text class="add-row-text">+ 添加食材</text>
+          <text>+ 添加食材</text>
         </view>
       </view>
 
-      <view class="card">
-        <text class="card-title">步骤</text>
-        <text class="card-hint">做饭时可以逐步勾选</text>
+      <view class="ui-card card">
+        <text class="ui-h2">做法</text>
+        <text class="ui-hint card-hint">做饭时可以逐步勾选</text>
         <view
           v-for="(item, index) in form.steps"
           :key="item.key"
@@ -139,7 +139,7 @@
           />
           <input
             v-model="item.durationMinutes"
-            class="input row-minutes"
+            class="ui-input row-minutes"
             type="number"
             maxlength="4"
             placeholder="分钟"
@@ -148,24 +148,24 @@
             class="remove"
             @tap="form.steps.splice(index, 1)"
           >
-            <text class="remove-text">×</text>
+            <text>×</text>
           </view>
         </view>
         <view
           class="add-row"
           @tap="addStep"
         >
-          <text class="add-row-text">+ 添加步骤</text>
+          <text>+ 添加步骤</text>
         </view>
       </view>
 
-      <view class="bottom-bar">
+      <view class="ui-bar">
         <view
-          class="save-btn"
+          class="ui-btn primary grow"
           :class="{ disabled: saving || uploading }"
           @tap="handleSave"
         >
-          <text class="save-btn-text">{{ saving ? '保存中...' : '保存' }}</text>
+          <text>{{ saving ? '保存中...' : '保存' }}</text>
         </view>
       </view>
     </template>
@@ -318,34 +318,16 @@ async function handleSave() {
 </script>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  box-sizing: border-box;
-  padding: 20rpx 20rpx calc(160rpx + env(safe-area-inset-bottom));
-  background-color: #f5f5f5;
-}
-
-.state-wrap {
-  display: flex;
-  justify-content: center;
-  padding-top: 200rpx;
-}
-
-.state-text {
-  font-size: 28rpx;
-  color: #999;
-}
-
 .photo {
   position: relative;
-  height: 340rpx;
-  margin-bottom: 20rpx;
   display: flex;
   align-items: center;
   justify-content: center;
+  height: 340rpx;
+  margin-bottom: 28rpx;
   overflow: hidden;
-  background-color: #fff;
-  border-radius: 16rpx;
+  background-color: var(--fill);
+  border-radius: var(--radius);
 }
 
 .photo-image {
@@ -355,72 +337,49 @@ async function handleSave() {
 
 .photo-hint {
   font-size: 28rpx;
-  color: #ff6b81;
+  color: var(--ink-2);
 }
 
 .photo-remove {
   position: absolute;
   right: 20rpx;
   bottom: 20rpx;
-  padding: 10rpx 24rpx;
-  background-color: rgba(0, 0, 0, 0.5);
+  padding: 12rpx 26rpx;
+  font-size: 25rpx;
+  color: var(--ink);
+  background-color: var(--bg);
   border-radius: 28rpx;
 }
 
-.photo-remove-text {
-  font-size: 24rpx;
-  color: #fff;
-}
-
 .card {
-  padding: 30rpx;
-  margin-bottom: 20rpx;
-  background-color: #fff;
-  border-radius: 16rpx;
-}
-
-.card-title {
-  display: block;
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333;
+  margin-bottom: 28rpx;
 }
 
 .card-hint {
-  display: block;
-  margin: 6rpx 0 20rpx;
-  font-size: 24rpx;
-  color: #999;
+  margin: 4rpx 0 24rpx;
 }
 
 .label {
   display: block;
-  margin: 24rpx 0 12rpx;
+  margin: 28rpx 0 12rpx;
   font-size: 26rpx;
-  color: #666;
+  color: var(--ink-2);
 }
 
 .label:first-child {
   margin-top: 0;
 }
 
-.input {
-  height: 76rpx;
-  padding: 0 20rpx;
-  box-sizing: border-box;
-  font-size: 28rpx;
-  background-color: #f7f7f7;
-  border-radius: 12rpx;
-}
-
 .textarea {
-  min-height: 76rpx;
-  padding: 18rpx 20rpx;
   box-sizing: border-box;
+  min-height: 84rpx;
+  padding: 20rpx 24rpx;
   font-size: 28rpx;
-  line-height: 40rpx;
-  background-color: #f7f7f7;
-  border-radius: 12rpx;
+  line-height: 42rpx;
+  color: var(--ink);
+  background-color: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 16rpx;
 }
 
 .chips {
@@ -430,22 +389,17 @@ async function handleSave() {
 }
 
 .chip {
-  padding: 12rpx 32rpx;
-  border-radius: 32rpx;
-  background-color: #f5f5f5;
-}
-
-.chip-text {
+  padding: 14rpx 32rpx;
   font-size: 26rpx;
-  color: #666;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 36rpx;
 }
 
 .chip.active {
-  background-color: #ff6b81;
-}
-
-.chip.active .chip-text {
-  color: #fff;
+  color: var(--bg);
+  background-color: var(--ink);
+  border-color: var(--ink);
 }
 
 .row {
@@ -467,71 +421,35 @@ async function handleSave() {
 }
 
 .row-minutes {
-  width: 120rpx;
+  width: 124rpx;
   flex-shrink: 0;
 }
 
 .row-number {
   width: 36rpx;
   flex-shrink: 0;
-  line-height: 76rpx;
-  font-size: 28rpx;
-  font-weight: bold;
-  color: #ff6b81;
+  font-family: var(--serif);
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 84rpx;
+  color: var(--accent);
 }
 
 .remove {
-  width: 56rpx;
-  height: 76rpx;
-  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.remove-text {
+  flex-shrink: 0;
+  width: 56rpx;
+  height: 84rpx;
+  margin-right: -16rpx;
   font-size: 36rpx;
-  color: #bbb;
+  color: var(--ink-3);
 }
 
 .add-row {
-  padding: 18rpx 0;
-  text-align: center;
-  border: 2rpx dashed #ffb3c1;
-  border-radius: 12rpx;
-}
-
-.add-row-text {
-  font-size: 26rpx;
-  color: #ff6b81;
-}
-
-.bottom-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 20rpx 30rpx calc(20rpx + env(safe-area-inset-bottom));
-  background-color: #fff;
-  box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.save-btn {
-  height: 88rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #ff6b81;
-  border-radius: 44rpx;
-}
-
-.save-btn.disabled {
-  opacity: 0.5;
-}
-
-.save-btn-text {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #fff;
+  padding: 16rpx 0 0;
+  font-size: 28rpx;
+  color: var(--accent);
 }
 </style>

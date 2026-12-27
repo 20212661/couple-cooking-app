@@ -1,6 +1,6 @@
 /**
  * Generate simple tabBar PNG icons for WeChat mini-program.
- * Creates 81x81 grayscale icons with simple shapes.
+ * Creates 81x81 line icons; colors must match tabBar in frontend/src/pages.json.
  */
 const fs = require('fs')
 const zlib = require('zlib')
@@ -65,116 +65,71 @@ function createPNG(width, height, colorFn) {
   return Buffer.concat(chunks)
 }
 
-// Circle helper
-function inCircle(x, y, cx, cy, r) {
-  return ((x - cx) ** 2 + (y - cy) ** 2) <= r ** 2
-}
-
-// Rounded rect helper
-function inRoundedRect(x, y, x1, y1, x2, y2, r) {
-  if (x < x1 || x > x2 || y < y1 || y > y2) return false
-  // Check corners
-  const corners = [[x1 + r, y1 + r], [x2 - r, y1 + r], [x1 + r, y2 - r], [x2 - r, y2 - r]]
-  for (const [cx, cy] of corners) {
-    if ((x < x1 + r || x > x2 - r) && (y < y1 + r || y > y2 - r)) {
-      if (!inCircle(x, y, cx, cy, r)) return false
-    }
-  }
-  return true
-}
-
 const OUT_DIR = path.join(__dirname, '..', 'frontend', 'src', 'static', 'tabbar')
+const STROKE = 4.5
 
-// Menu icon: fork and knife (simplified as a circle plate with lines)
-function menuIcon(x, y, w, h) {
-  const cx = w / 2, cy = h / 2
-  // Outer circle (plate)
-  if (inCircle(x, y, cx, cy, 32) && !inCircle(x, y, cx, cy, 28)) {
-    return [153, 153, 153, 255] // #999
-  }
-  return [0, 0, 0, 0]
+const COLORS = {
+  '': [0x73, 0x72, 0x6c],
+  '-active': [0xba, 0x56, 0x36],
 }
 
-function menuIconActive(x, y, w, h) {
-  const cx = w / 2, cy = h / 2
-  if (inCircle(x, y, cx, cy, 32) && !inCircle(x, y, cx, cy, 28)) {
-    return [255, 107, 129, 255] // #ff6b81
-  }
-  return [0, 0, 0, 0]
+// 以下函数返回点 (x, y) 到图形轮廓的距离
+function toSegment(x, y, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1
+  const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)))
+  return Math.hypot(x - x1 - t * dx, y - y1 - t * dy)
 }
 
-// Order icon: document with lines
-function orderIcon(x, y, w, h) {
-  const cx = w / 2, cy = h / 2
-  const x1 = cx - 22, y1 = cy - 28, x2 = cx + 22, y2 = cy + 28
-  if (inRoundedRect(x, y, x1, y1, x2, y2, 4)) {
-    // Top line
-    if (y > y1 + 10 && y < y1 + 14 && x > x1 + 8 && x < x2 - 8) return [153, 153, 153, 255]
-    // Middle line
-    if (y > y1 + 22 && y < y1 + 26 && x > x1 + 8 && x < x2 - 14) return [153, 153, 153, 255]
-    // Bottom line
-    if (y > y1 + 34 && y < y1 + 38 && x > x1 + 8 && x < x2 - 8) return [153, 153, 153, 255]
-    // Last line
-    if (y > y1 + 46 && y < y1 + 50 && x > x1 + 8 && x < x2 - 16) return [153, 153, 153, 255]
-  }
-  return [0, 0, 0, 0]
+function toCircle(x, y, cx, cy, r) {
+  return Math.abs(Math.hypot(x - cx, y - cy) - r)
 }
 
-function orderIconActive(x, y, w, h) {
-  const cx = w / 2, cy = h / 2
-  const x1 = cx - 22, y1 = cy - 28, x2 = cx + 22, y2 = cy + 28
-  if (inRoundedRect(x, y, x1, y1, x2, y2, 4)) {
-    if (y > y1 + 10 && y < y1 + 14 && x > x1 + 8 && x < x2 - 8) return [255, 107, 129, 255]
-    if (y > y1 + 22 && y < y1 + 26 && x > x1 + 8 && x < x2 - 14) return [255, 107, 129, 255]
-    if (y > y1 + 34 && y < y1 + 38 && x > x1 + 8 && x < x2 - 8) return [255, 107, 129, 255]
-    if (y > y1 + 46 && y < y1 + 50 && x > x1 + 8 && x < x2 - 16) return [255, 107, 129, 255]
-  }
-  return [0, 0, 0, 0]
+function toRoundedRect(x, y, cx, cy, halfW, halfH, r) {
+  const qx = Math.abs(x - cx) - halfW + r
+  const qy = Math.abs(y - cy) - halfH + r
+  return Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r)
 }
 
-// My icon: person silhouette
-function myIcon(x, y, w, h) {
-  const cx = w / 2, cy = h / 2
-  // Head
-  if (inCircle(x, y, cx, cy - 14, 12)) return [153, 153, 153, 255]
-  // Body (half ellipse approximated)
-  if (y > cy + 4) {
-    const bodyW = 26
-    const bodyH = 22
-    const relY = (y - (cy + 4)) / bodyH
-    if (relY <= 1) {
-      const halfW = bodyW * Math.sqrt(1 - relY * relY)
-      if (x > cx - halfW && x < cx + halfW) return [153, 153, 153, 255]
-    }
-  }
-  return [0, 0, 0, 0]
+/** 上半圆弧，两端垂直向下延伸到 bottom */
+function toArch(x, y, cx, cy, r, bottom) {
+  if (y <= cy) return toCircle(x, y, cx, cy, r)
+  return Math.min(toSegment(x, y, cx - r, cy, cx - r, bottom), toSegment(x, y, cx + r, cy, cx + r, bottom))
 }
 
-function myIconActive(x, y, w, h) {
-  const cx = w / 2, cy = h / 2
-  if (inCircle(x, y, cx, cy - 14, 12)) return [255, 107, 129, 255]
-  if (y > cy + 4) {
-    const bodyW = 26, bodyH = 22
-    const relY = (y - (cy + 4)) / bodyH
-    if (relY <= 1) {
-      const halfW = bodyW * Math.sqrt(1 - relY * relY)
-      if (x > cx - halfW && x < cx + halfW) return [255, 107, 129, 255]
-    }
-  }
-  return [0, 0, 0, 0]
+const SHAPES = {
+  // 带盖的汤锅
+  menu: (x, y) => Math.min(
+    toSegment(x, y, 10, 34, 71, 34),
+    toSegment(x, y, 18, 34, 18, 56),
+    toSegment(x, y, 63, 34, 63, 56),
+    toSegment(x, y, 26, 65, 55, 65),
+    x < 26 && y > 56 ? toCircle(x, y, 27, 56, 9) : Infinity,
+    x > 55 && y > 56 ? toCircle(x, y, 54, 56, 9) : Infinity,
+    toSegment(x, y, 24, 23, 57, 23),
+    toSegment(x, y, 40.5, 14, 40.5, 23),
+  ),
+  // 清单
+  order: (x, y) => Math.min(
+    toRoundedRect(x, y, 40.5, 40.5, 23, 28, 7),
+    toSegment(x, y, 29, 30, 52, 30),
+    toSegment(x, y, 29, 41, 52, 41),
+    toSegment(x, y, 29, 52, 42, 52),
+  ),
+  // 人像
+  my: (x, y) => Math.min(
+    toCircle(x, y, 40.5, 26, 12.5),
+    toArch(x, y, 40.5, 68, 24, 69),
+  ),
 }
 
-const icons = [
-  { name: 'menu.png', fn: menuIcon },
-  { name: 'menu-active.png', fn: menuIconActive },
-  { name: 'order.png', fn: orderIcon },
-  { name: 'order-active.png', fn: orderIconActive },
-  { name: 'my.png', fn: myIcon },
-  { name: 'my-active.png', fn: myIconActive },
-]
-
-for (const icon of icons) {
-  const png = createPNG(SIZE, SIZE, icon.fn)
-  fs.writeFileSync(path.join(OUT_DIR, icon.name), png)
-  console.log(`Created ${icon.name} (${png.length} bytes)`)
+for (const [name, distance] of Object.entries(SHAPES)) {
+  for (const [suffix, color] of Object.entries(COLORS)) {
+    const png = createPNG(SIZE, SIZE, (px, py) => {
+      // 边缘一个像素内渐变，避免锯齿
+      const coverage = Math.max(0, Math.min(1, STROKE / 2 + 0.5 - distance(px + 0.5, py + 0.5)))
+      return [...color, Math.round(coverage * 255)]
+    })
+    fs.writeFileSync(path.join(OUT_DIR, `${name}${suffix}.png`), png)
+    console.log(`Created ${name}${suffix}.png (${png.length} bytes)`)
+  }
 }

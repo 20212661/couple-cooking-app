@@ -113,3 +113,6 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 不再使用的图片由 `deleteUnusedImages` 每天清理；新增存放图片地址的字段时，必须同时加到它的查询里，否则图片会被误删
 - 需要及时看到另一半操作的页面用 `utils/polling.ts` 的 `usePolling` 定时刷新，只在页面可见时请求
 - 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`
+- 颜色、标题字体等设计变量和共用的 `ui-*` 类都在 `frontend/src/App.vue`，页面里不要写死颜色；陶土色只用于主要操作和当前进度，橄榄绿表示已完成
+- 组件样式的状态类要写成 `.status-step.current .step-line` 这种带组件根类的形式，只写 `.current` 会被外层页面的同名类影响
+- 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 图标由 `scripts/gen-tabbar-icons.js` 生成，改颜色时要和 `pages.json` 一起改

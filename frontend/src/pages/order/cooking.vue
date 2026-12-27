@@ -1,94 +1,70 @@
 <template>
-  <view class="cooking-page">
-    <!-- Loading -->
+  <view class="ui-page with-bar">
     <view
       v-if="loading"
-      class="loading-wrap"
+      class="ui-state"
     >
-      <text class="loading-text">加载中...</text>
+      <text>加载中...</text>
     </view>
 
-    <!-- Error -->
     <view
       v-else-if="error"
-      class="error-wrap"
+      class="ui-state"
     >
-      <text class="error-text">{{ error }}</text>
+      <text>{{ error }}</text>
       <view
-        class="retry-btn"
+        class="ui-btn"
         @tap="loadSteps"
       >
-        <text class="retry-btn-text">重试</text>
+        <text>重试</text>
       </view>
     </view>
 
-    <!-- Content -->
-    <view
-      v-else
-      class="cooking-content"
-    >
-      <!-- Progress Card -->
-      <view class="progress-card">
-        <view class="progress-header">
-          <text class="progress-label">烹饪进度</text>
-          <text class="progress-count">{{ progress.completed }}/{{ progress.total }}</text>
-        </view>
-        <view class="progress-bar">
-          <view
-            class="progress-fill"
-            :style="{ width: progressPercent + '%' }"
-          />
-        </view>
-        <text
-          v-if="doneText"
-          class="progress-done"
-        >
-          {{ doneText }}
-        </text>
+    <template v-else>
+      <view class="progress-header">
+        <text class="ui-h2">{{ doneText || '烹饪进度' }}</text>
+        <text class="progress-count">{{ progress.completed }}/{{ progress.total }}</text>
       </view>
+      <ProgressBar
+        :done="progress.completed"
+        :total="progress.total"
+      />
 
-      <!-- Dish Groups -->
       <view
         v-for="dish in dishes"
         :key="dish.dishId"
-        class="dish-group"
+        class="ui-card dish-group"
       >
         <view class="dish-header">
-          <text class="dish-name">{{ dish.dishName }}</text>
-          <text class="dish-progress">
-            {{ dish.steps.filter((s) => s.checked).length }}/{{ dish.steps.length }}
-          </text>
+          <text class="ui-h2">{{ dish.dishName }}</text>
+          <text class="ui-hint">{{ dish.steps.filter((s) => s.checked).length }}/{{ dish.steps.length }}</text>
         </view>
-        <view class="steps-list">
-          <CookingStepItem
-            v-for="step in dish.steps"
-            :key="step.stepId"
-            :step="step"
-            @toggle="handleToggle"
-          />
-        </view>
+        <CookingStepItem
+          v-for="step in dish.steps"
+          :key="step.stepId"
+          :step="step"
+          :is-next="orderStatus === 'cooking' && step.stepId === dish.steps.find((s) => !s.checked)?.stepId"
+          @toggle="handleToggle"
+        />
       </view>
 
-      <!-- Empty State -->
       <EmptyState
         v-if="dishes.length === 0"
-        icon="🍳"
         text="还没有烹饪步骤"
       />
 
-      <!-- Complete Button -->
       <view
         v-if="progress.allDone && orderStatus === 'cooking'"
-        class="complete-bar"
+        class="ui-bar"
       >
         <view
-          class="complete-btn"
+          class="ui-btn primary grow"
           @tap="handleComplete"
         >
-          <text class="complete-btn-text">标记订单完成</text>
+          <text>标记订单完成</text>
         </view>
       </view>
-    </view>
+    </template>
   </view>
 </template>
 
@@ -100,6 +76,7 @@ import type { DishStepsGroup } from '../../api/cooking'
 import { completeOrder } from '../../api/order'
 import CookingStepItem from '../../components/CookingStepItem.vue'
 import EmptyState from '../../components/EmptyState.vue'
+import ProgressBar from '../../components/ProgressBar.vue'
 import { usePolling } from '../../utils/polling'
 import type { CookingStepData } from '../../api/cooking'
 
@@ -122,10 +99,6 @@ const progress = computed(() => {
     allDone: total > 0 && completed === total,
   }
 })
-
-const progressPercent = computed(() =>
-  progress.value.total === 0 ? 0 : Math.round((progress.value.completed / progress.value.total) * 100)
-)
 
 const doneText = computed(() => {
   if (orderStatus.value === 'completed') return '这餐已完成，好吃！'
@@ -232,158 +205,28 @@ async function handleComplete() {
 </script>
 
 <style scoped>
-.cooking-page {
-  min-height: 100vh;
-  background-color: #f5f5f5;
-}
-
-.loading-wrap,
-.error-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-  gap: 20rpx;
-}
-
-.loading-text {
-  font-size: 28rpx;
-  color: #999;
-}
-
-.error-text {
-  font-size: 28rpx;
-  color: #ff6b81;
-}
-
-.retry-btn {
-  padding: 16rpx 48rpx;
-  background-color: #ff6b81;
-  border-radius: 12rpx;
-}
-
-.retry-btn-text {
-  color: #fff;
-  font-size: 28rpx;
-}
-
-.cooking-content {
-  padding: 20rpx;
-  padding-bottom: 200rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 24rpx;
-}
-
-/* Progress Card */
-.progress-card {
-  background-color: #fff;
-  border-radius: 20rpx;
-  padding: 30rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
 .progress-header {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16rpx;
-}
-
-.progress-label {
-  font-size: 28rpx;
-  font-weight: bold;
-  color: #333;
+  margin-bottom: 20rpx;
 }
 
 .progress-count {
-  font-size: 28rpx;
-  color: #ff6b81;
-  font-weight: bold;
+  font-size: 30rpx;
+  color: var(--ink-2);
 }
 
-.progress-bar {
-  height: 16rpx;
-  background-color: #f0f0f0;
-  border-radius: 8rpx;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #ff6b81, #ff8e9e);
-  border-radius: 8rpx;
-  transition: width 0.3s;
-}
-
-.progress-done {
-  display: block;
-  margin-top: 12rpx;
-  font-size: 24rpx;
-  color: #ff6b81;
-  text-align: center;
-}
-
-/* Dish Group */
 .dish-group {
-  background-color: #fff;
-  border-radius: 20rpx;
-  padding: 24rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+  padding: 32rpx 16rpx 16rpx;
+  margin-top: 32rpx;
 }
 
 .dish-header {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20rpx;
-  padding-bottom: 16rpx;
-  border-bottom: 2rpx solid #f5f5f5;
-}
-
-.dish-name {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333;
-}
-
-.dish-progress {
-  font-size: 24rpx;
-  color: #ff6b81;
-}
-
-.steps-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-}
-
-/* Complete Bar */
-.complete-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 20rpx 24rpx;
-  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-  background-color: #fff;
-  box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.complete-btn {
-  width: 100%;
-  height: 88rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #ff6b81, #ff8e9e);
-  border-radius: 16rpx;
-}
-
-.complete-btn-text {
-  font-size: 32rpx;
-  color: #fff;
-  font-weight: bold;
+  padding: 0 24rpx;
+  margin-bottom: 12rpx;
 }
 </style>
