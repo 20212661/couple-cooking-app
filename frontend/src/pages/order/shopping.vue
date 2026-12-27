@@ -42,6 +42,7 @@
           <ShoppingItem
             :item="item"
             @toggle="handleToggle"
+            @claim="handleClaim"
             @delete="handleDelete"
             @edit="handleEdit"
           />
@@ -79,6 +80,7 @@ import {
   getShoppingList,
   addShoppingItem,
   checkShoppingItem,
+  claimShoppingItem,
   updateShoppingItem,
   deleteShoppingItem,
 } from '../../api/shopping'
@@ -129,12 +131,14 @@ async function loadItems() {
 /** 本页每次修改成功后递增，用来丢弃修改之前发出、之后才返回的刷新结果 */
 let localChanges = 0
 
-usePolling(async () => {
+async function refreshItems() {
   if (loading.value || error.value) return
   const changesBefore = localChanges
   const res = await getShoppingList(orderId.value)
   if (res.success && res.data && changesBefore === localChanges) items.value = res.data
-})
+}
+
+usePolling(refreshItems)
 
 /** 用服务端返回的最新内容更新一项；刷新可能已经先拿到了新增的项，不能重复添加 */
 function applyItem(updated: ShoppingItemData) {
@@ -154,6 +158,21 @@ async function handleToggle(item: ShoppingItemData) {
       applyItem(res.data)
     } else {
       uni.showToast({ title: res.message || '操作失败', icon: 'none' })
+    }
+  } catch {
+    uni.showToast({ title: '网络错误', icon: 'none' })
+  }
+}
+
+async function handleClaim(item: ShoppingItemData, claimed: boolean) {
+  try {
+    const res = await claimShoppingItem(item.itemId, claimed)
+    if (res.success && res.data) {
+      applyItem(res.data)
+    } else {
+      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
+      // 多半是对方抢先认领了，马上显示最新的分工
+      await refreshItems()
     }
   } catch {
     uni.showToast({ title: '网络错误', icon: 'none' })

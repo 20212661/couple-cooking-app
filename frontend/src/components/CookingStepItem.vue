@@ -22,6 +22,12 @@
       </text>
     </view>
 
+    <ClaimTag
+      :assignee-user-id="step.assigneeUserId"
+      :locked="step.checked || locked"
+      @claim="(claimed) => emit('claim', step, claimed)"
+    />
+
     <view class="check-btn">
       <text v-if="step.checked">✓</text>
     </view>
@@ -30,16 +36,20 @@
 
 <script setup lang="ts">
 import type { CookingStepData } from '../api/cooking'
+import ClaimTag from './ClaimTag.vue'
 import { formatClock } from '../utils/time'
 
 defineProps<{
   step: CookingStepData
   /** 这道菜里第一个没做的步骤 */
   isNext: boolean
+  /** 订单已结束，不能再改分工 */
+  locked: boolean
 }>()
 
 const emit = defineEmits<{
   toggle: [step: CookingStepData]
+  claim: [step: CookingStepData, claimed: boolean]
 }>()
 </script>
 
@@ -53,6 +63,8 @@ const emit = defineEmits<{
 }
 
 .cooking-step.next {
+  --tag-bg: var(--surface);
+
   background-color: var(--accent-soft);
 }
 

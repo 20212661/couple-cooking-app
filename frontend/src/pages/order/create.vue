@@ -3,7 +3,7 @@
     <!-- 第一步：分工 -->
     <template v-if="step === 1">
       <text class="ui-h1">这餐怎么分工</text>
-      <text class="ui-hint page-hint">做饭的人也负责买菜，开始做饭前都能再换。</text>
+      <text class="ui-hint page-hint">默认由做饭的人买菜，之后也可以各自认领。</text>
       <RoleModeSelector v-model="roleMode" />
       <view class="ui-bar">
         <view

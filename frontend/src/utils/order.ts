@@ -42,3 +42,25 @@ export function dishSummary(items: OrderItem[]): string {
   if (items.length === 0) return '还没有选菜'
   return items.map((i) => (i.quantity > 1 ? `${i.dish.name} ×${i.quantity}` : i.dish.name)).join('、')
 }
+
+interface Task {
+  checked: boolean
+  assigneeUserId: number | null
+}
+
+/** 两个人各认领了多少、完成了多少，例如「我 1/2 · 小明 0/3 · 5 项没人认领」；没有人认领时返回空字符串 */
+export function claimSummary(tasks: Task[], userId: number, partnerName: string): string {
+  const claimed = tasks.filter((t) => t.assigneeUserId !== null)
+  if (claimed.length === 0) return ''
+
+  const describe = (name: string, items: Task[]) => {
+    const { done, total } = countChecked(items)
+    return total > 0 ? `${name} ${done}/${total}` : ''
+  }
+  const free = tasks.filter((t) => t.assigneeUserId === null && !t.checked).length
+  return [
+    describe('我', claimed.filter((t) => t.assigneeUserId === userId)),
+    describe(partnerName, claimed.filter((t) => t.assigneeUserId !== userId)),
+    free > 0 ? `${free} 项没人认领` : '',
+  ].filter(Boolean).join(' · ')
+}

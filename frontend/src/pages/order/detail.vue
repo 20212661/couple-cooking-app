@@ -86,6 +86,12 @@
             :done="task.done"
             :total="task.total"
           />
+          <text
+            v-if="task.claims"
+            class="ui-hint task-claims"
+          >
+            {{ task.claims }}
+          </text>
         </view>
       </view>
 
@@ -244,7 +250,7 @@ import type { OrderDetail } from '../../api/order'
 import { resolveImageUrl } from '../../api/request'
 import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
-import { canUserCook, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
+import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
 import { partnerRequestTitle, roleLabelForUser, roleModeForUser, roleModeTitle } from '../../utils/role'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
@@ -351,9 +357,27 @@ const showActionBar = computed(() =>
 
 /** 当前能做的任务，正在进行的排在最前面 */
 const tasks = computed(() => {
-  if (!order.value) return []
-  const shopping = { title: '买菜清单', page: 'shopping', ...shoppingProgress(order.value) }
-  const cooking = { title: '做饭步骤', page: 'cooking', ...cookingProgress(order.value) }
+  const current = order.value
+  if (!current) return []
+  const claims = (items: OrderDetail['shoppingItems'] | OrderDetail['cookingSteps']) => {
+    if (!userStore.partner) return ''
+    const summary = claimSummary(items, currentUserId.value, userStore.partner.nickname || 'TA')
+    // 「一起做」没有默认负责的人，提醒先分工
+    const needsClaims = current.cookUserId === null && items.some((i) => !i.checked)
+    return summary || (needsClaims ? '还没有分工，点进去各自认领' : '')
+  }
+  const shopping = {
+    title: '买菜清单',
+    page: 'shopping',
+    claims: claims(current.shoppingItems),
+    ...shoppingProgress(current),
+  }
+  const cooking = {
+    title: '做饭步骤',
+    page: 'cooking',
+    claims: claims(current.cookingSteps),
+    ...cookingProgress(current),
+  }
   if (status.value === 'waiting_shopping') return [shopping]
   if (status.value === 'cooking') return [cooking, shopping]
   return []
@@ -501,6 +525,10 @@ function openTask(page: string) {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 20rpx;
+}
+
+.task-claims {
+  margin-top: 16rpx;
 }
 
 .task-title {

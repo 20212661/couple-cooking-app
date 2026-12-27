@@ -116,3 +116,4 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 颜色、标题字体等设计变量和共用的 `ui-*` 类都在 `frontend/src/App.vue`，页面里不要写死颜色；陶土色只用于主要操作和当前进度，橄榄绿表示已完成
 - 组件样式的状态类要写成 `.status-step.current .step-line` 这种带组件根类的形式，只写 `.current` 会被外层页面的同名类影响
 - 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 图标由 `scripts/gen-tabbar-icons.js` 生成，改颜色时要和 `pages.json` 一起改
+- 买菜清单和做饭步骤用 `assignee_user_id` 记录认领的人（NULL 为没人认领），只能取消自己的认领；认领只表示分工，不限制另一半勾选。前端统一用 `ClaimTag.vue` 显示

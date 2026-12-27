@@ -6,6 +6,8 @@ export interface CookingStepData {
   description: string
   checked: boolean
   checkedAt: string | null
+  /** 认领的人，null 表示还没有人认领 */
+  assigneeUserId: number | null
 }
 
 export interface DishStepsGroup {
@@ -25,14 +27,9 @@ export interface CookingStepsResponse {
   dishes: DishStepsGroup[]
 }
 
-export interface CheckStepResponse {
-  stepId: number
+export interface CheckStepResponse extends CookingStepData {
   orderId: number
   dishId: number
-  stepNumber: number
-  description: string
-  checked: boolean
-  checkedAt: string | null
   allStepsDone: boolean
   hint?: string
 }
@@ -50,5 +47,23 @@ export function checkCookingStep(stepId: number, checked: boolean) {
     url: `/cooking-steps/${stepId}/check`,
     method: 'PUT',
     data: { checked },
+  })
+}
+
+/** PUT /api/cooking-steps/:id/claim — 认领/取消认领步骤 */
+export function claimCookingStep(stepId: number, claimed: boolean) {
+  return request<CookingStepData>({
+    url: `/cooking-steps/${stepId}/claim`,
+    method: 'PUT',
+    data: { claimed },
+  })
+}
+
+/** PUT /api/orders/:id/cooking-steps/claim — 认领一道菜里剩下的步骤 */
+export function claimDishSteps(orderId: number, dishId: number) {
+  return request<CookingStepsResponse>({
+    url: `/orders/${orderId}/cooking-steps/claim`,
+    method: 'PUT',
+    data: { dish_id: dishId },
   })
 }

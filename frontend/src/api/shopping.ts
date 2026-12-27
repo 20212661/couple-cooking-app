@@ -6,6 +6,8 @@ export interface ShoppingItemData {
   name: string
   checked: boolean
   createdAt: string
+  /** 认领的人，null 表示还没有人认领 */
+  assigneeUserId: number | null
 }
 
 /** GET /api/orders/:id/shopping-list — 获取购物清单 */
@@ -30,6 +32,15 @@ export function checkShoppingItem(itemId: number, checked: boolean) {
     url: `/shopping-items/${itemId}/check`,
     method: 'PUT',
     data: { checked },
+  })
+}
+
+/** PUT /api/shopping-items/:id/claim — 认领/取消认领 */
+export function claimShoppingItem(itemId: number, claimed: boolean) {
+  return request<ShoppingItemData>({
+    url: `/shopping-items/${itemId}/claim`,
+    method: 'PUT',
+    data: { claimed },
   })
 }
 

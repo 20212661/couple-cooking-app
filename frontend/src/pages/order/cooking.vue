@@ -44,8 +44,17 @@
           :key="step.stepId"
           :step="step"
           :is-next="orderStatus === 'cooking' && step.stepId === dish.steps.find((s) => !s.checked)?.stepId"
+          :locked="orderStatus !== 'cooking'"
           @toggle="handleToggle"
+          @claim="handleClaim"
         />
+        <text
+          v-if="claimDishLabel(dish)"
+          class="claim-dish"
+          @tap="handleClaimDish(dish.dishId)"
+        >
+          {{ claimDishLabel(dish) }}
+        </text>
       </view>
 
       <EmptyState
@@ -71,14 +80,16 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { getCookingSteps, checkCookingStep } from '../../api/cooking'
-import type { DishStepsGroup } from '../../api/cooking'
+import { checkCookingStep, claimCookingStep, claimDishSteps, getCookingSteps } from '../../api/cooking'
+import type { CookingStepData, CookingStepsResponse, DishStepsGroup } from '../../api/cooking'
 import { completeOrder } from '../../api/order'
 import CookingStepItem from '../../components/CookingStepItem.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
+import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
-import type { CookingStepData } from '../../api/cooking'
+
+const userStore = useUserStore()
 
 const orderId = ref<number>(0)
 const orderStatus = ref('')
@@ -121,14 +132,18 @@ onMounted(() => {
   }
 })
 
+function setSteps(data: CookingStepsResponse) {
+  dishes.value = data.dishes
+  orderStatus.value = data.status
+}
+
 async function loadSteps() {
   loading.value = true
   error.value = ''
   try {
     const res = await getCookingSteps(orderId.value)
     if (res.success && res.data) {
-      dishes.value = res.data.dishes
-      orderStatus.value = res.data.status
+      setSteps(res.data)
     } else {
       error.value = res.message || '加载失败'
     }
@@ -142,40 +157,71 @@ async function loadSteps() {
 /** 本页每次修改成功后递增，用来丢弃修改之前发出、之后才返回的刷新结果 */
 let localChanges = 0
 
-usePolling(async () => {
+async function refreshSteps() {
   // 已结束的订单不会再变
   if (loading.value || error.value || orderStatus.value !== 'cooking') return
   const changesBefore = localChanges
   const res = await getCookingSteps(orderId.value)
-  if (res.success && res.data && changesBefore === localChanges) {
-    dishes.value = res.data.dishes
-    orderStatus.value = res.data.status
+  if (res.success && res.data && changesBefore === localChanges) setSteps(res.data)
+}
+
+usePolling(refreshSteps)
+
+/** 用服务端返回的最新内容更新一个步骤 */
+function applyStep(updated: CookingStepData) {
+  localChanges += 1
+  for (const dish of dishes.value) {
+    const idx = dish.steps.findIndex((s) => s.stepId === updated.stepId)
+    if (idx !== -1) dish.steps[idx] = updated
   }
-})
+}
 
 async function handleToggle(step: CookingStepData) {
   try {
     const res = await checkCookingStep(step.stepId, !step.checked)
     if (res.success && res.data) {
-      localChanges += 1
-      // Update the step in local state
-      for (const dish of dishes.value) {
-        const idx = dish.steps.findIndex((s) => s.stepId === step.stepId)
-        if (idx !== -1) {
-          dish.steps[idx] = {
-            stepId: res.data.stepId,
-            stepNumber: res.data.stepNumber,
-            description: res.data.description,
-            checked: res.data.checked,
-            checkedAt: res.data.checkedAt,
-          }
-          break
-        }
-      }
+      applyStep(res.data)
       // Show hint when all done
       if (res.data.allStepsDone) {
         uni.showToast({ title: '所有步骤已完成！', icon: 'success' })
       }
+    } else {
+      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
+    }
+  } catch {
+    uni.showToast({ title: '网络错误', icon: 'none' })
+  }
+}
+
+async function handleClaim(step: CookingStepData, claimed: boolean) {
+  try {
+    const res = await claimCookingStep(step.stepId, claimed)
+    if (res.success && res.data) {
+      applyStep(res.data)
+    } else {
+      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
+      // 多半是对方抢先认领了，马上显示最新的分工
+      await refreshSteps()
+    }
+  } catch {
+    uni.showToast({ title: '网络错误', icon: 'none' })
+  }
+}
+
+/** 一次认领一道菜的入口文案；只剩一步时直接点那一步即可，不用显示 */
+function claimDishLabel(dish: DishStepsGroup): string {
+  if (!userStore.partner || orderStatus.value !== 'cooking') return ''
+  const free = dish.steps.filter((s) => !s.checked && s.assigneeUserId === null)
+  if (free.length < 2) return ''
+  return free.length === dish.steps.length ? '这道菜我来' : '剩下的我来'
+}
+
+async function handleClaimDish(dishId: number) {
+  try {
+    const res = await claimDishSteps(orderId.value, dishId)
+    if (res.success && res.data) {
+      localChanges += 1
+      setSteps(res.data)
     } else {
       uni.showToast({ title: res.message || '操作失败', icon: 'none' })
     }
@@ -220,6 +266,16 @@ async function handleComplete() {
 .dish-group {
   padding: 32rpx 16rpx 16rpx;
   margin-top: 32rpx;
+}
+
+.claim-dish {
+  display: block;
+  padding: 24rpx 0;
+  margin: 8rpx 24rpx 0;
+  font-size: 28rpx;
+  text-align: center;
+  color: var(--accent);
+  border-top: 1px solid var(--line);
 }
 
 .dish-header {

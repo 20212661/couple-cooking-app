@@ -1,7 +1,9 @@
+import type Database from 'better-sqlite3';
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
-import { findOrder } from '../models/order';
-import { HttpError, parseIdParam, requireCoupleSpace, sendData } from '../utils/http';
+import { parseClaimed, requireActiveOrder, setClaim } from '../models/claim';
+import { findOrder, type OrderRow, type OrderStatus } from '../models/order';
+import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
 
 interface CookingStepRow {
   step_id: number;
@@ -11,6 +13,7 @@ interface CookingStepRow {
   description: string;
   checked: number;
   checked_at: string | null;
+  assignee_user_id: number | null;
 }
 
 function toCookingStep(step: CookingStepRow) {
@@ -20,18 +23,26 @@ function toCookingStep(step: CookingStepRow) {
     description: step.description,
     checked: step.checked === 1,
     checkedAt: step.checked_at,
+    assigneeUserId: step.assignee_user_id,
   };
 }
 
-/**
- * GET /api/orders/:id/cooking-steps
- * Return all cooking steps for an order, grouped by dish, sorted by step_number.
- */
-export function getCookingSteps(req: Request, res: Response): void {
+/** 取 :id 对应的步骤，并校验它属于当前情侣空间 */
+function findCookingStep(req: Request): CookingStepRow & { order_status: OrderStatus } {
   const { coupleSpaceId } = requireCoupleSpace(req);
-  const db = getDb();
-  const order = findOrder(db, parseIdParam(req, '订单'), coupleSpaceId);
+  const step = getDb().prepare(
+    `SELECT cs.*, o.status AS order_status FROM order_cooking_steps cs
+     JOIN orders o ON cs.order_id = o.order_id
+     WHERE cs.step_id = ? AND o.couple_space_id = ?`
+  ).get(parseIdParam(req, '步骤'), coupleSpaceId) as
+    | (CookingStepRow & { order_status: OrderStatus })
+    | undefined;
+  if (!step) throw new HttpError(404, '烹饪步骤不存在');
+  return step;
+}
 
+/** 订单的全部步骤，按菜品分组 */
+function buildCookingSteps(db: Database.Database, order: OrderRow) {
   const steps = db.prepare(
     `SELECT cs.*, d.name AS dish_name
      FROM order_cooking_steps cs
@@ -54,7 +65,7 @@ export function getCookingSteps(req: Request, res: Response): void {
   }
 
   const completed = steps.filter((s) => s.checked === 1).length;
-  sendData(res, {
+  return {
     orderId: order.order_id,
     status: order.status,
     progress: {
@@ -63,7 +74,52 @@ export function getCookingSteps(req: Request, res: Response): void {
       allDone: steps.length > 0 && completed === steps.length,
     },
     dishes: [...dishes.values()],
-  });
+  };
+}
+
+/**
+ * GET /api/orders/:id/cooking-steps
+ * Return all cooking steps for an order, grouped by dish, sorted by step_number.
+ */
+export function getCookingSteps(req: Request, res: Response): void {
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const db = getDb();
+  sendData(res, buildCookingSteps(db, findOrder(db, parseIdParam(req, '订单'), coupleSpaceId)));
+}
+
+/**
+ * PUT /api/orders/:id/cooking-steps/claim
+ * 认领一整道菜：还没做、也没有人认领的步骤都归当前用户，另一半已认领的不变。
+ * Body: { dish_id: number }
+ */
+export function claimDishSteps(req: Request, res: Response): void {
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const userId = requireUserId(req);
+  const { dish_id: dishId } = (req.body ?? {}) as { dish_id?: unknown };
+  if (!Number.isInteger(dishId)) throw new HttpError(400, '无效的菜品ID');
+
+  const db = getDb();
+  const order = findOrder(db, parseIdParam(req, '订单'), coupleSpaceId);
+  requireActiveOrder(order.status);
+  db.prepare(
+    `UPDATE order_cooking_steps SET assignee_user_id = ?
+     WHERE order_id = ? AND dish_id = ? AND checked = 0 AND assignee_user_id IS NULL`
+  ).run(userId, order.order_id, dishId);
+  sendData(res, buildCookingSteps(db, order));
+}
+
+/**
+ * PUT /api/cooking-steps/:id/claim
+ * 认领或取消认领一个步骤。
+ * Body: { claimed: boolean }
+ */
+export function claimCookingStep(req: Request, res: Response): void {
+  const userId = requireUserId(req);
+  const claimed = parseClaimed(req);
+  const step = findCookingStep(req);
+  requireActiveOrder(step.order_status);
+  setClaim(getDb(), 'cookingStep', step.step_id, userId, claimed);
+  sendData(res, { ...toCookingStep(step), assigneeUserId: claimed ? userId : null });
 }
 
 /**
@@ -73,27 +129,18 @@ export function getCookingSteps(req: Request, res: Response): void {
  * Body: { checked: boolean }
  */
 export function checkCookingStep(req: Request, res: Response): void {
-  const { coupleSpaceId } = requireCoupleSpace(req);
-  const stepId = parseIdParam(req, '步骤');
-
   const { checked } = req.body as { checked?: unknown };
   if (typeof checked !== 'boolean') throw new HttpError(400, 'checked 必须为布尔值');
 
+  const found = findCookingStep(req);
+  if (found.order_status !== 'cooking') throw new HttpError(400, '只有烹饪中的订单可以勾选步骤');
+
   const db = getDb();
-  const found = db.prepare(
-    `SELECT o.order_id, o.status FROM order_cooking_steps cs
-     JOIN orders o ON cs.order_id = o.order_id
-     WHERE cs.step_id = ? AND o.couple_space_id = ?`
-  ).get(stepId, coupleSpaceId) as { order_id: number; status: string } | undefined;
-
-  if (!found) throw new HttpError(404, '烹饪步骤不存在');
-  if (found.status !== 'cooking') throw new HttpError(400, '只有烹饪中的订单可以勾选步骤');
-
   const step = db.prepare(
     `UPDATE order_cooking_steps
      SET checked = ?, checked_at = ${checked ? "datetime('now')" : 'NULL'}
      WHERE step_id = ? RETURNING *`
-  ).get(checked ? 1 : 0, stepId) as CookingStepRow;
+  ).get(checked ? 1 : 0, found.step_id) as CookingStepRow;
 
   const allStepsDone = checked && !db.prepare(
     'SELECT 1 FROM order_cooking_steps WHERE order_id = ? AND checked = 0'

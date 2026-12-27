@@ -368,6 +368,52 @@ test('食材用量合并规则', async () => {
   assert.deepEqual(names(['酱油', '', 2]), ['酱油']);
 });
 
+test('认领任务：不能抢对方已认领的，可以整道菜认领，订单结束后不能再认领', async () => {
+  const { a, b, dishIds } = await createCouple();
+  const orderId = await createOrder(a.token, 'together', dishIds.slice(0, 2));
+  await call(a.token, 'POST', `/orders/${orderId}/submit`);
+  await call(b.token, 'POST', `/orders/${orderId}/confirm`);
+
+  const list = await call(a.token, 'GET', `/orders/${orderId}/shopping-list`);
+  assert.equal(list.data[0].assigneeUserId, null);
+  const itemUrl = `/shopping-items/${list.data[0].itemId}`;
+  const claim = (token: string, url: string, claimed: unknown) => call(token, 'PUT', `${url}/claim`, { claimed });
+
+  assert.equal((await claim(a.token, itemUrl, 'yes')).status, 400);
+  assert.equal((await claim(a.token, itemUrl, true)).data.assigneeUserId, a.userId);
+  assert.equal((await claim(b.token, itemUrl, true)).status, 409);
+  assert.equal((await claim(b.token, itemUrl, false)).status, 409);
+  // 对方认领的也可以帮忙勾选，改名和勾选都不影响认领
+  assert.equal((await call(b.token, 'PUT', `${itemUrl}/check`, { checked: true })).data.assigneeUserId, a.userId);
+  assert.equal((await call(b.token, 'PUT', itemUrl, { name: '土豆' })).data.assigneeUserId, a.userId);
+  const order = await call(b.token, 'GET', `/orders/${orderId}`);
+  assert.equal(order.data.shoppingItems[0].assigneeUserId, a.userId);
+  assert.equal((await claim(a.token, itemUrl, false)).data.assigneeUserId, null);
+  assert.equal((await claim(b.token, itemUrl, true)).data.assigneeUserId, b.userId);
+
+  await call(a.token, 'POST', `/orders/${orderId}/start-cooking`);
+  const steps = order.data.cookingSteps as { stepId: number; dishId: number }[];
+  const [first, second] = steps.filter((s) => s.dishId === steps[0].dishId);
+  assert.equal((await claim(a.token, `/cooking-steps/${first.stepId}`, true)).data.assigneeUserId, a.userId);
+  await call(a.token, 'PUT', `/cooking-steps/${second.stepId}/check`, { checked: true });
+
+  // 整道菜认领：跳过对方认领的和已经做完的，也不影响其他菜
+  const dishUrl = `/orders/${orderId}/cooking-steps/claim`;
+  assert.equal((await call(b.token, 'PUT', dishUrl, {})).status, 400);
+  const claimed = await call(b.token, 'PUT', dishUrl, { dish_id: first.dishId });
+  const assignees = claimed.data.dishes.map(
+    (d: { steps: { assigneeUserId: number | null }[] }) => d.steps.map((s) => s.assigneeUserId),
+  );
+  assert.deepEqual(assignees[0].slice(0, 2), [a.userId, null]);
+  assert.ok(assignees[0].slice(2).every((id: number | null) => id === b.userId));
+  assert.ok(assignees[1].every((id: number | null) => id === null));
+
+  await call(a.token, 'POST', `/orders/${orderId}/complete`);
+  assert.equal((await claim(b.token, itemUrl, false)).status, 400);
+  assert.equal((await claim(a.token, `/cooking-steps/${first.stepId}`, false)).status, 400);
+  assert.equal((await call(b.token, 'PUT', dishUrl, { dish_id: first.dishId })).status, 400);
+});
+
 test('不能访问其他情侣空间的数据', async () => {
   const { a, dishIds } = await createCouple();
   const outsider = await createCouple();
@@ -381,6 +427,16 @@ test('不能访问其他情侣空间的数据', async () => {
   assert.equal((await call(token, 'DELETE', `/shopping-items/${order.shoppingItems[0].itemId}`)).status, 404);
   assert.equal(
     (await call(token, 'PUT', `/cooking-steps/${order.cookingSteps[0].stepId}/check`, { checked: true })).status,
+    404,
+  );
+  for (const url of [
+    `/shopping-items/${order.shoppingItems[0].itemId}/claim`,
+    `/cooking-steps/${order.cookingSteps[0].stepId}/claim`,
+  ]) {
+    assert.equal((await call(token, 'PUT', url, { claimed: true })).status, 404);
+  }
+  assert.equal(
+    (await call(token, 'PUT', `/orders/${orderId}/cooking-steps/claim`, { dish_id: dishIds[0] })).status,
     404,
   );
 });

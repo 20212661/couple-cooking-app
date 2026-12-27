@@ -22,6 +22,8 @@ export interface ShoppingItem {
   name: string
   checked: boolean
   createdAt: string
+  /** 认领的人，null 表示还没有人认领 */
+  assigneeUserId: number | null
 }
 
 export interface CookingStep {
@@ -31,6 +33,8 @@ export interface CookingStep {
   description: string
   checked: boolean
   checkedAt: string | null
+  /** 认领的人，null 表示还没有人认领 */
+  assigneeUserId: number | null
 }
 
 export interface PendingRoleSwitchRequest {

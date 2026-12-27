@@ -147,7 +147,13 @@ export function buildOrderResponse(db: Database.Database, order: OrderRow) {
 
   const shoppingItems = db.prepare(
     'SELECT * FROM shopping_items WHERE order_id = ? ORDER BY item_id'
-  ).all(orderId) as { item_id: number; name: string; checked: number; created_at: string }[];
+  ).all(orderId) as {
+    item_id: number;
+    name: string;
+    checked: number;
+    created_at: string;
+    assignee_user_id: number | null;
+  }[];
 
   const cookingSteps = db.prepare(
     'SELECT * FROM order_cooking_steps WHERE order_id = ? ORDER BY dish_id, step_number'
@@ -158,6 +164,7 @@ export function buildOrderResponse(db: Database.Database, order: OrderRow) {
     description: string;
     checked: number;
     checked_at: string | null;
+    assignee_user_id: number | null;
   }[];
 
   const pendingSwitch = findPendingSwitch(db, orderId);
@@ -182,6 +189,7 @@ export function buildOrderResponse(db: Database.Database, order: OrderRow) {
       name: si.name,
       checked: si.checked === 1,
       createdAt: si.created_at,
+      assigneeUserId: si.assignee_user_id,
     })),
     cookingSteps: cookingSteps.map((cs) => ({
       stepId: cs.step_id,
@@ -190,6 +198,7 @@ export function buildOrderResponse(db: Database.Database, order: OrderRow) {
       description: cs.description,
       checked: cs.checked === 1,
       checkedAt: cs.checked_at,
+      assigneeUserId: cs.assignee_user_id,
     })),
   };
 }

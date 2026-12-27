@@ -1,13 +1,15 @@
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
-import { findOrder } from '../models/order';
-import { HttpError, parseIdParam, requireCoupleSpace, sendData } from '../utils/http';
+import { parseClaimed, requireActiveOrder, setClaim } from '../models/claim';
+import { findOrder, type OrderStatus } from '../models/order';
+import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
 
 interface ShoppingItemRow {
   item_id: number;
   order_id: number;
   name: string;
   checked: number;
+  assignee_user_id: number | null;
   created_at: string;
 }
 
@@ -19,6 +21,7 @@ function toShoppingItem(item: ShoppingItemRow) {
     orderId: item.order_id,
     name: item.name,
     checked: item.checked === 1,
+    assigneeUserId: item.assignee_user_id,
     createdAt: item.created_at,
   };
 }
@@ -35,13 +38,15 @@ function parseName(req: Request): string {
 }
 
 /** 取 :id 对应的购物项，并校验它属于当前情侣空间 */
-function findShoppingItem(req: Request): ShoppingItemRow {
+function findShoppingItem(req: Request): ShoppingItemRow & { order_status: OrderStatus } {
   const { coupleSpaceId } = requireCoupleSpace(req);
   const item = getDb().prepare(
-    `SELECT si.* FROM shopping_items si
+    `SELECT si.*, o.status AS order_status FROM shopping_items si
      JOIN orders o ON si.order_id = o.order_id
      WHERE si.item_id = ? AND o.couple_space_id = ?`
-  ).get(parseIdParam(req, '购物项'), coupleSpaceId) as ShoppingItemRow | undefined;
+  ).get(parseIdParam(req, '购物项'), coupleSpaceId) as
+    | (ShoppingItemRow & { order_status: OrderStatus })
+    | undefined;
   if (!item) throw new HttpError(404, '购物项不存在');
   return item;
 }
@@ -93,6 +98,20 @@ export function checkShoppingItem(req: Request, res: Response): void {
   getDb().prepare('UPDATE shopping_items SET checked = ? WHERE item_id = ?')
     .run(checked ? 1 : 0, item.item_id);
   sendData(res, { ...toShoppingItem(item), checked });
+}
+
+/**
+ * PUT /api/shopping-items/:id/claim
+ * 认领或取消认领一个购物项。
+ * Body: { claimed: boolean }
+ */
+export function claimShoppingItem(req: Request, res: Response): void {
+  const userId = requireUserId(req);
+  const claimed = parseClaimed(req);
+  const item = findShoppingItem(req);
+  requireActiveOrder(item.order_status);
+  setClaim(getDb(), 'shoppingItem', item.item_id, userId, claimed);
+  sendData(res, { ...toShoppingItem(item), assigneeUserId: claimed ? userId : null });
 }
 
 /**
