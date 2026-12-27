@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../config';
+import { getDb } from '../db';
 import { HttpError } from './http';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -25,7 +26,31 @@ export async function saveImage(data: Buffer): Promise<string> {
   const filename = `${randomBytes(16).toString('hex')}.${extension}`;
   await fs.promises.mkdir(config.uploadDir, { recursive: true });
   await fs.promises.writeFile(path.join(config.uploadDir, filename), data);
-  return `/uploads/${filename}`;
+
+  const url = `/uploads/${filename}`;
+  getDb().prepare('INSERT INTO uploads (url) VALUES (?)').run(url);
+  return url;
+}
+
+/**
+ * 删除不再使用的图片：被换掉或移除的，以及上传后没有保存的。返回删除的数量。
+ * 上传未满 24 小时的不动，用户可能还在编辑页面没有提交。
+ * 已删除的菜品仍会出现在历史订单里，它们的图片会保留。
+ */
+export function deleteUnusedImages(): number {
+  const unused = getDb().prepare(
+    `DELETE FROM uploads
+     WHERE created_at < datetime('now', '-1 day')
+       AND NOT EXISTS (SELECT 1 FROM dishes WHERE image_url = uploads.url)
+       AND NOT EXISTS (SELECT 1 FROM dish_steps WHERE image_url = uploads.url)
+       AND NOT EXISTS (SELECT 1 FROM users WHERE avatar_url = uploads.url)
+     RETURNING url`
+  ).all() as { url: string }[];
+
+  for (const { url } of unused) {
+    fs.rmSync(path.join(config.uploadDir, path.basename(url)), { force: true });
+  }
+  return unused.length;
 }
 
 /** 校验客户端提交的图片地址：只接受本服务上传接口返回的路径，空字符串表示没有图片 */

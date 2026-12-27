@@ -449,6 +449,36 @@ test('修改昵称和头像，另一半能看到', async () => {
   assert.equal((await call(a.token, 'PUT', '/user/profile', { nickname: 'x', avatarUrl: 'http://a/b.png' })).status, 400);
 });
 
+test('清理图片时只删除超过一天且没有使用的', async () => {
+  const { getDb } = await import('../db');
+  const { deleteUnusedImages } = await import('../utils/images');
+  const { a, b } = await createCouple();
+  const newImage = async () => (await upload(a.token, PNG)).data.url as string;
+  const fileOf = (url: string) => path.join(tmpDir, url);
+
+  const avatar = await newImage();
+  await call(a.token, 'PUT', '/user/profile', { nickname: 'x', avatarUrl: avatar });
+  const [replaced, current, deletedDish, abandoned] = [
+    await newImage(), await newImage(), await newImage(), await newImage(),
+  ];
+  const dish = await call(a.token, 'POST', '/dishes', { ...NEW_DISH, imageUrl: replaced });
+  await call(b.token, 'PUT', `/dishes/${dish.data.dishId}`, { ...NEW_DISH, imageUrl: current });
+  const removed = await call(a.token, 'POST', '/dishes', { ...NEW_DISH, name: '要删的菜', imageUrl: deletedDish });
+  assert.equal((await call(a.token, 'DELETE', `/dishes/${removed.data.dishId}`)).status, 200);
+
+  // 目录里没有登记过的文件不能动
+  const unknown = `/uploads/${'0'.repeat(32)}.png`;
+  fs.writeFileSync(fileOf(unknown), PNG);
+
+  getDb().prepare("UPDATE uploads SET created_at = datetime('now', '-2 days')").run();
+  const fresh = await newImage();
+  deleteUnusedImages();
+
+  for (const url of [avatar, current, deletedDish, unknown, fresh]) assert.ok(fs.existsSync(fileOf(url)), url);
+  for (const url of [replaced, abandoned]) assert.ok(!fs.existsSync(fileOf(url)), url);
+  assert.equal(deleteUnusedImages(), 0);
+});
+
 test('无请求体、未知路由、未认证都返回 JSON 错误而不是 500', async () => {
   const { token } = await login();
   assert.equal((await call(token, 'POST', '/couple/bind')).status, 400);
