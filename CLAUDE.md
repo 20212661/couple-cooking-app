@@ -31,6 +31,7 @@
 │   │   ├── middleware/ # 中间件
 │   │   └── utils/     # 工具函数
 │   └── ...
+├── deploy/            # 服务器部署：Docker Compose、HTTPS、备份恢复，见 deploy/README.md
 ├── scripts/ralph/     # Ralph 自动编排脚本
 └── skills/            # PRD 技能文件
 ```
@@ -66,6 +67,8 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 | `PORT` | 监听端口，默认 3000 |
 
 前端：`VITE_API_BASE_URL`，见 `frontend/.env.example`。
+
+新增后端环境变量时，要同时加到 `deploy/docker-compose.yml` 和 `deploy/.env.example`。
 
 ## 代码规范
 

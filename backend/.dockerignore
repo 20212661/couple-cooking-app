@@ -1,0 +1,8 @@
+# 只放行构建需要的文件，避免把本地数据库、密钥打进镜像
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src
+!scripts
