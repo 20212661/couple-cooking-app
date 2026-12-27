@@ -1,5 +1,8 @@
 <template>
-  <view class="ui-page">
+  <view
+    class="ui-page"
+    :style="{ paddingTop: statusBarHeight + 24 + 'px' }"
+  >
     <view
       class="user-card"
       @tap="goProfile"
@@ -15,24 +18,60 @@
       <text class="arrow">›</text>
     </view>
 
-    <view class="ui-card menu">
+    <!-- 两个人的小纪录 -->
+    <view
+      v-if="userStore.partner"
+      class="ui-card couple-card"
+    >
+      <CoupleAvatars />
+      <view class="couple-text">
+        <text class="couple-count">一起吃过 {{ historyOrders.length }} 顿饭</text>
+        <text class="ui-hint">{{ historyOrders.length ? '下一顿想吃什么？' : '第一顿从今天开始吧' }}</text>
+      </view>
+      <image
+        class="couple-icon"
+        src="/static/icon/hearts.png"
+        mode="aspectFit"
+      />
+    </view>
+
+    <view class="ui-card shortcuts">
       <view
-        class="menu-item"
+        class="shortcut"
         @tap="goCouplePage"
       >
+        <image
+          class="shortcut-icon"
+          src="/static/icon/house.png"
+          mode="aspectFit"
+        />
         <text>情侣空间</text>
-        <text class="arrow">›</text>
       </view>
       <view
-        class="menu-item"
+        class="shortcut"
         @tap="goRandomDish"
       >
-        <text>随机推荐一道菜</text>
-        <text class="arrow">›</text>
+        <image
+          class="shortcut-icon"
+          src="/static/icon/dice.png"
+          mode="aspectFit"
+        />
+        <text>随机推荐</text>
+      </view>
+      <view
+        class="shortcut"
+        @tap="goAddDish"
+      >
+        <image
+          class="shortcut-icon"
+          src="/static/icon/cooking.png"
+          mode="aspectFit"
+        />
+        <text>添加菜品</text>
       </view>
     </view>
 
-    <view class="ui-section">
+    <view class="ui-section history">
       <text class="ui-h2">历史订单</text>
       <text
         v-if="historyOrders.length === 0"
@@ -68,8 +107,12 @@ import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { getOrderHistory, type OrderHistoryItem } from '../../api/order'
 import { getRandomDishes } from '../../api/dish'
+import CoupleAvatars from '../../components/CoupleAvatars.vue'
 import OrderCard from '../../components/OrderCard.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
+import { useCartStore } from '../../stores/cart'
+import { useMealStore } from '../../stores/meal'
+import { statusBarHeight } from '../../utils/layout'
 
 const userStore = useUserStore()
 
@@ -111,6 +154,10 @@ function goCouplePage() {
   uni.navigateTo({ url: '/pages/couple/index' })
 }
 
+function goAddDish() {
+  uni.navigateTo({ url: '/pages/dish/edit' })
+}
+
 async function goRandomDish() {
   try {
     const res = await getRandomDishes(1)
@@ -136,6 +183,8 @@ function handleLogout() {
     success(res) {
       if (res.confirm) {
         userStore.clear()
+        useCartStore().clear()
+        useMealStore().clear()
         uni.reLaunch({ url: '/pages/login/index' })
       }
     },
@@ -147,8 +196,8 @@ function handleLogout() {
 .user-card {
   display: flex;
   align-items: center;
-  gap: 28rpx;
-  padding: 16rpx 0 40rpx;
+  gap: 24rpx;
+  padding: 0 0 28rpx;
 }
 
 .user-info {
@@ -158,9 +207,8 @@ function handleLogout() {
 
 .nickname {
   display: block;
-  font-family: var(--serif);
-  font-size: 40rpx;
-  font-weight: 600;
+  font-size: 38rpx;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -169,36 +217,61 @@ function handleLogout() {
   color: var(--ink-3);
 }
 
-.menu {
-  padding: 0 32rpx;
-}
-
-.menu-item {
+.couple-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 104rpx;
-  font-size: 30rpx;
-  color: var(--ink);
-  border-bottom: 1px solid var(--line);
+  gap: 24rpx;
+  margin-bottom: 20rpx;
 }
 
-.menu-item:last-child {
-  border-bottom: none;
+.couple-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.couple-count {
+  font-size: 31rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.couple-icon {
+  flex-shrink: 0;
+  width: 96rpx;
+  height: 96rpx;
+}
+
+.shortcuts {
+  display: flex;
+}
+
+.shortcut {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 25rpx;
+  color: var(--ink);
+}
+
+.shortcut-icon {
+  width: 88rpx;
+  height: 88rpx;
+}
+
+.history {
+  margin-top: 40rpx;
 }
 
 .history-row {
-  border-bottom: 1px solid var(--line);
-}
-
-.history-row:last-child {
-  border-bottom: none;
+  margin-bottom: 20rpx;
 }
 
 .logout {
   display: block;
-  padding: 56rpx 0 24rpx;
-  font-size: 28rpx;
+  padding: 40rpx 0 24rpx;
+  font-size: 27rpx;
   text-align: center;
   color: var(--ink-3);
 }

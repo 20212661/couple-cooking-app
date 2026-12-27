@@ -1,6 +1,7 @@
 /**
  * Generate simple tabBar PNG icons for WeChat mini-program.
- * Creates 81x81 line icons; colors must match tabBar in frontend/src/pages.json.
+ * Creates the 81x81 line icons for unselected tabs; COLOR must match tabBar.color in frontend/src/pages.json.
+ * The selected (-active) icons come from Fluent Emoji, see frontend/THIRD_PARTY.md.
  */
 const fs = require('fs')
 const zlib = require('zlib')
@@ -68,10 +69,7 @@ function createPNG(width, height, colorFn) {
 const OUT_DIR = path.join(__dirname, '..', 'frontend', 'src', 'static', 'tabbar')
 const STROKE = 4.5
 
-const COLORS = {
-  '': [0x73, 0x72, 0x6c],
-  '-active': [0xba, 0x56, 0x36],
-}
+const COLOR = [0x80, 0x72, 0x75]
 
 // 以下函数返回点 (x, y) 到图形轮廓的距离
 function toSegment(x, y, x1, y1, x2, y2) {
@@ -123,13 +121,11 @@ const SHAPES = {
 }
 
 for (const [name, distance] of Object.entries(SHAPES)) {
-  for (const [suffix, color] of Object.entries(COLORS)) {
-    const png = createPNG(SIZE, SIZE, (px, py) => {
-      // 边缘一个像素内渐变，避免锯齿
-      const coverage = Math.max(0, Math.min(1, STROKE / 2 + 0.5 - distance(px + 0.5, py + 0.5)))
-      return [...color, Math.round(coverage * 255)]
-    })
-    fs.writeFileSync(path.join(OUT_DIR, `${name}${suffix}.png`), png)
-    console.log(`Created ${name}${suffix}.png (${png.length} bytes)`)
-  }
+  const png = createPNG(SIZE, SIZE, (px, py) => {
+    // 边缘一个像素内渐变，避免锯齿
+    const coverage = Math.max(0, Math.min(1, STROKE / 2 + 0.5 - distance(px + 0.5, py + 0.5)))
+    return [...COLOR, Math.round(coverage * 255)]
+  })
+  fs.writeFileSync(path.join(OUT_DIR, `${name}.png`), png)
+  console.log(`Created ${name}.png (${png.length} bytes)`)
 }

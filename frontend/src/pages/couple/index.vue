@@ -3,6 +3,11 @@
     <!-- 已和另一半绑定 -->
     <template v-if="userStore.partner">
       <view class="header">
+        <image
+          class="header-icon"
+          src="/static/icon/house.png"
+          mode="aspectFit"
+        />
         <text class="ui-h1">你们的小厨房</text>
         <text class="ui-hint">菜单、订单和做饭进度都由两个人共享。</text>
       </view>
@@ -10,7 +15,7 @@
         <UserAvatar
           :url="userStore.partner.avatarUrl"
           :name="userStore.partner.nickname || '另一半'"
-          tone="olive"
+          tone="partner"
         />
         <view class="bound-info">
           <text class="partner-name">{{ userStore.partner.nickname || '另一半' }}</text>
@@ -28,6 +33,11 @@
     <!-- 还没有绑定 -->
     <template v-else>
       <view class="header">
+        <image
+          class="header-icon"
+          src="/static/icon/house.png"
+          mode="aspectFit"
+        />
         <text class="ui-h1">和另一半一起用</text>
         <text class="ui-hint">一个人创建，另一个人输入邀请码加入。</text>
       </view>
@@ -186,7 +196,13 @@ function goToHome() {
 
 <style scoped>
 .header {
-  margin: 16rpx 0 44rpx;
+  margin: 8rpx 0 36rpx;
+  text-align: center;
+}
+
+.header-icon {
+  width: 180rpx;
+  height: 180rpx;
 }
 
 .header .ui-hint {
@@ -235,11 +251,10 @@ function goToHome() {
 .code-big {
   display: block;
   margin: 8rpx 0;
-  font-family: var(--serif);
-  font-size: 80rpx;
+  font-size: 76rpx;
   font-weight: 600;
   letter-spacing: 12rpx;
-  color: var(--ink);
+  color: var(--accent);
 }
 
 .skip-link {

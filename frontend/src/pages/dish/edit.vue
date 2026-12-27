@@ -18,12 +18,14 @@
           :src="resolveImageUrl(form.imageUrl)"
           mode="aspectFill"
         />
-        <text
-          v-else
-          class="photo-hint"
-        >
-          {{ uploading ? '上传中...' : '+ 添加照片（选填）' }}
-        </text>
+        <template v-else>
+          <image
+            class="photo-icon"
+            src="/static/icon/cooking.png"
+            mode="aspectFit"
+          />
+          <text class="photo-hint">{{ uploading ? '上传中...' : '+ 添加照片（选填）' }}</text>
+        </template>
         <view
           v-if="form.imageUrl"
           class="photo-remove"
@@ -321,18 +323,25 @@ async function handleSave() {
 .photo {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 16rpx;
   height: 340rpx;
   margin-bottom: 28rpx;
   overflow: hidden;
-  background-color: var(--fill);
+  background-color: var(--surface);
   border-radius: var(--radius);
 }
 
 .photo-image {
   width: 100%;
   height: 100%;
+}
+
+.photo-icon {
+  width: 120rpx;
+  height: 120rpx;
 }
 
 .photo-hint {
@@ -377,9 +386,8 @@ async function handleSave() {
   font-size: 28rpx;
   line-height: 42rpx;
   color: var(--ink);
-  background-color: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 16rpx;
+  background-color: var(--fill);
+  border-radius: 20rpx;
 }
 
 .chips {
@@ -397,9 +405,10 @@ async function handleSave() {
 }
 
 .chip.active {
-  color: var(--bg);
-  background-color: var(--ink);
-  border-color: var(--ink);
+  font-weight: 600;
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .row {
@@ -428,7 +437,6 @@ async function handleSave() {
 .row-number {
   width: 36rpx;
   flex-shrink: 0;
-  font-family: var(--serif);
   font-size: 32rpx;
   font-weight: 600;
   line-height: 84rpx;

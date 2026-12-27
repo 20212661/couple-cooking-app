@@ -21,14 +21,21 @@
     </view>
 
     <template v-else>
-      <view class="progress-header">
-        <text class="ui-h2">{{ doneText || '烹饪进度' }}</text>
-        <text class="progress-count">{{ progress.completed }}/{{ progress.total }}</text>
+      <view class="ui-card">
+        <view class="progress-header">
+          <image
+            class="progress-icon"
+            src="/static/icon/cooking.png"
+            mode="aspectFit"
+          />
+          <text class="ui-h2">{{ doneText || '烹饪进度' }}</text>
+          <text class="progress-count">{{ progress.completed }}/{{ progress.total }}</text>
+        </view>
+        <ProgressBar
+          :done="progress.completed"
+          :total="progress.total"
+        />
       </view>
-      <ProgressBar
-        :done="progress.completed"
-        :total="progress.total"
-      />
 
       <view
         v-for="dish in dishes"
@@ -36,7 +43,12 @@
         class="ui-card dish-group"
       >
         <view class="dish-header">
-          <text class="ui-h2">{{ dish.dishName }}</text>
+          <image
+            class="dish-thumb"
+            :src="dishImage({ name: dish.dishName, imageUrl: dish.imageUrl, category: dish.category })"
+            mode="aspectFill"
+          />
+          <text class="ui-h2 dish-title">{{ dish.dishName }}</text>
           <text class="ui-hint">{{ dish.steps.filter((s) => s.checked).length }}/{{ dish.steps.length }}</text>
         </view>
         <CookingStepItem
@@ -87,6 +99,7 @@ import CookingStepItem from '../../components/CookingStepItem.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
 import { useUserStore } from '../../stores/user'
+import { dishImage } from '../../utils/dish'
 import { usePolling } from '../../utils/polling'
 
 const userStore = useUserStore()
@@ -253,19 +266,29 @@ async function handleComplete() {
 <style scoped>
 .progress-header {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 20rpx;
+  align-items: center;
+  gap: 14rpx;
+  margin-bottom: 18rpx;
+}
+
+.progress-header .ui-h2 {
+  flex: 1;
+}
+
+.progress-icon {
+  width: 68rpx;
+  height: 68rpx;
 }
 
 .progress-count {
-  font-size: 30rpx;
-  color: var(--ink-2);
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .dish-group {
-  padding: 32rpx 16rpx 16rpx;
-  margin-top: 32rpx;
+  padding: 24rpx 12rpx 16rpx;
+  margin-top: 20rpx;
 }
 
 .claim-dish {
@@ -280,9 +303,20 @@ async function handleComplete() {
 
 .dish-header {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 0 24rpx;
+  align-items: center;
+  gap: 18rpx;
+  padding: 0 16rpx;
   margin-bottom: 12rpx;
+}
+
+.dish-thumb {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 18rpx;
+}
+
+.dish-title {
+  flex: 1;
+  min-width: 0;
 }
 </style>

@@ -3,7 +3,8 @@
     {
       "path": "pages/index/index",
       "style": {
-        "navigationBarTitleText": "菜单"
+        "navigationBarTitleText": "点菜",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -16,7 +17,8 @@
     {
       "path": "pages/my/index",
       "style": {
-        "navigationBarTitleText": "我的"
+        "navigationBarTitleText": "我的",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -53,7 +55,7 @@
     {
       "path": "pages/order/create",
       "style": {
-        "navigationBarTitleText": "点菜"
+        "navigationBarTitleText": "确认下单"
       }
     },
     {
@@ -79,18 +81,18 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "情侣做饭",
-    "navigationBarBackgroundColor": "#faf9f5",
-    "backgroundColor": "#faf9f5"
+    "navigationBarBackgroundColor": "#ffdfe1",
+    "backgroundColor": "#f8f4f2"
   },
   "tabBar": {
-    "color": "#73726c",
-    "selectedColor": "#ba5636",
-    "borderStyle": "white",
-    "backgroundColor": "#faf9f5",
+    "color": "#807275",
+    "selectedColor": "#d9345a",
+    "borderStyle": "black",
+    "backgroundColor": "#ffffff",
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "菜单",
+        "text": "点菜",
         "iconPath": "static/tabbar/menu.png",
         "selectedIconPath": "static/tabbar/menu-active.png"
       },

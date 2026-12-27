@@ -1,8 +1,20 @@
 <template>
   <view class="login-page">
     <view class="login-header">
+      <view class="art">
+        <image
+          class="art-pot"
+          src="/static/icon/pot.png"
+          mode="aspectFit"
+        />
+        <image
+          class="art-hearts"
+          src="/static/icon/hearts.png"
+          mode="aspectFit"
+        />
+      </view>
       <text class="app-title">情侣做饭</text>
-      <text class="app-subtitle">一起点菜，分工买菜做饭，每一步都清清楚楚。</text>
+      <text class="app-subtitle">想吃什么一起点，买菜做饭一起干</text>
     </view>
 
     <button
@@ -108,27 +120,46 @@ function navigateAfterLogin() {
   justify-content: center;
   min-height: 100vh;
   padding: 80rpx 56rpx;
-  background-color: var(--bg);
+  background: linear-gradient(180deg, #ffc9d0 0, var(--wash) 30%, var(--bg) 75%);
 }
 
 .login-header {
-  margin-bottom: 96rpx;
+  margin-bottom: 88rpx;
+  text-align: center;
+}
+
+.art {
+  position: relative;
+  width: 300rpx;
+  height: 300rpx;
+  margin: 0 auto 36rpx;
+}
+
+.art-pot {
+  width: 100%;
+  height: 100%;
+}
+
+.art-hearts {
+  position: absolute;
+  top: -28rpx;
+  right: -44rpx;
+  width: 128rpx;
+  height: 128rpx;
 }
 
 .app-title {
   display: block;
-  font-family: var(--serif);
-  font-size: 88rpx;
-  font-weight: 600;
+  font-size: 72rpx;
+  font-weight: 800;
   line-height: 1.25;
   color: var(--ink);
 }
 
 .app-subtitle {
   display: block;
-  max-width: 520rpx;
-  margin-top: 24rpx;
-  font-size: 32rpx;
+  margin-top: 12rpx;
+  font-size: 29rpx;
   line-height: 1.7;
   color: var(--ink-2);
 }
@@ -150,6 +181,7 @@ function navigateAfterLogin() {
 
 .dev-input {
   flex: 1;
+  background-color: var(--surface);
 }
 
 .btn-dev {

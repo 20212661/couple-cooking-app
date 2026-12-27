@@ -136,6 +136,12 @@ test('完整流程：下单 → 提交 → 确认 → 买菜 → 做饭 → 完�
   const done = await call(a.token, 'POST', `/orders/${orderId}/complete`);
   assert.equal(done.data.status, 'completed');
   assert.ok(done.data.completedAt);
+
+  // 菜单上的「吃过几次」只统计已完成的订单
+  const menu = await call(a.token, 'GET', '/dishes');
+  const cookedCount = (id: number) =>
+    menu.data.find((d: { dishId: number }) => d.dishId === id).cookedCount;
+  assert.deepEqual([cookedCount(dishIds[0]), cookedCount(dishIds[2])], [1, 0]);
   assert.equal((await call(a.token, 'GET', '/orders/current')).data, null);
 
   const second = await createOrder(b.token, 'together', [dishIds[2]]);

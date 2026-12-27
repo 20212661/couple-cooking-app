@@ -71,7 +71,6 @@ const emit = defineEmits<{
 .step-number {
   flex-shrink: 0;
   width: 40rpx;
-  font-family: var(--serif);
   font-size: 34rpx;
   font-weight: 600;
   line-height: 44rpx;

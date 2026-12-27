@@ -79,7 +79,7 @@ function handleTap() {
 }
 
 .claim-tag.partner {
-  color: var(--done);
-  background-color: var(--tag-bg, var(--done-soft));
+  color: var(--partner);
+  background-color: var(--tag-bg, var(--partner-soft));
 }
 </style>

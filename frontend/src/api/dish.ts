@@ -10,6 +10,8 @@ export interface DishItem {
   cookingTime: number
   createdBy: number
   createdAt: string
+  /** 吃过几次，只有菜品列表会返回 */
+  cookedCount?: number
 }
 
 export interface DishIngredient {

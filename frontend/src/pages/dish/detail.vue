@@ -1,5 +1,5 @@
 <template>
-  <view class="ui-page with-bar">
+  <view class="dish-page">
     <view
       v-if="!dish"
       class="ui-state"
@@ -9,33 +9,56 @@
 
     <template v-else>
       <image
-        v-if="dish.imageUrl"
         class="photo"
-        :src="resolveImageUrl(dish.imageUrl)"
+        :src="dishImage(dish)"
         mode="aspectFill"
       />
-      <text class="ui-h1">{{ dish.name }}</text>
-      <text class="dish-meta">{{ dish.category }} · {{ dishMeta(dish) }}</text>
-      <text
-        v-if="dish.description"
-        class="description"
-      >
-        {{ dish.description }}
-      </text>
+      <view class="sheet">
+        <text class="ui-h1">{{ dish.name }}</text>
+        <view class="tags">
+          <text class="tag">{{ dish.category }}</text>
+          <text class="tag">{{ dishMeta(dish) }}</text>
+        </view>
+        <text
+          v-if="dish.description"
+          class="description"
+        >
+          {{ dish.description }}
+        </text>
+        <view
+          v-if="meal.canPick"
+          class="pick"
+        >
+          <text class="ui-hint">{{ picked ? '已加入本餐' : '想吃就加进来' }}</text>
+          <QuantityStepper
+            v-if="picked"
+            :value="picked"
+            @decrease="cart.remove(dish.dishId)"
+            @increase="cart.add(dish)"
+          />
+          <view
+            v-else
+            class="add-btn"
+            @tap="cart.add(dish)"
+          >
+            <text>加入本餐</text>
+          </view>
+        </view>
+      </view>
 
       <view
         v-if="dish.ingredients.length"
-        class="ui-section"
+        class="ui-card block"
       >
-        <view class="section-header">
+        <view class="block-header">
           <text class="ui-h2">食材</text>
           <text class="ui-hint">{{ dish.ingredients.length }} 样</text>
         </view>
-        <view class="ui-card ingredients">
+        <view class="ingredients">
           <view
             v-for="(item, index) in dish.ingredients"
             :key="index"
-            class="ingredient-row"
+            class="ingredient"
           >
             <text>{{ item.name }}</text>
             <text class="ingredient-amount">{{ item.amount }}</text>
@@ -45,9 +68,9 @@
 
       <view
         v-if="dish.steps.length"
-        class="ui-section"
+        class="ui-card block"
       >
-        <view class="section-header">
+        <view class="block-header">
           <text class="ui-h2">做法</text>
           <text class="ui-hint">{{ dish.steps.length }} 步</text>
         </view>
@@ -56,7 +79,9 @@
           :key="step.stepId"
           class="step-item"
         >
-          <text class="step-number">{{ step.stepNumber }}</text>
+          <view class="step-number">
+            <text>{{ step.stepNumber }}</text>
+          </view>
           <view class="step-content">
             <text class="step-desc">{{ step.description }}</text>
             <text
@@ -84,42 +109,29 @@
         </text>
       </view>
 
-      <view class="ui-bar">
-        <QuantityStepper
-          :value="quantity"
-          @decrease="decreaseQuantity"
-          @increase="increaseQuantity"
-        />
-        <view
-          class="ui-btn primary grow add-btn"
-          :class="{ disabled: adding }"
-          @tap="addToOrder"
-        >
-          <text>{{ adding ? '加入中...' : '加入本餐' }}</text>
-        </view>
-      </view>
+      <CartBar v-if="meal.loaded" />
     </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { deleteDish, getDishDetail } from '../../api/dish'
 import type { DishDetail } from '../../api/dish'
-import { resolveImageUrl } from '../../api/request'
-import { getCurrentOrder, createOrder, updateOrderItems } from '../../api/order'
 import QuantityStepper from '../../components/QuantityStepper.vue'
-import { useUserStore } from '../../stores/user'
-import { dishMeta } from '../../utils/dish'
+import CartBar from '../../components/CartBar.vue'
+import { useCartStore } from '../../stores/cart'
+import { useMealStore } from '../../stores/meal'
+import { dishImage, dishMeta } from '../../utils/dish'
 
-const userStore = useUserStore()
+const cart = useCartStore()
+const meal = useMealStore()
 
 const dish = ref<DishDetail | null>(null)
 const loading = ref(true)
-const quantity = ref(1)
-const adding = ref(false)
 const dishId = ref(0)
+const picked = computed(() => cart.quantityOf(dishId.value))
 
 async function fetchDish(id: number) {
   loading.value = !dish.value
@@ -135,65 +147,6 @@ async function fetchDish(id: number) {
   }
 }
 
-function increaseQuantity() {
-  if (quantity.value < 10) {
-    quantity.value++
-  }
-}
-
-function decreaseQuantity() {
-  if (quantity.value > 1) {
-    quantity.value--
-  }
-}
-
-async function addToOrder() {
-  if (adding.value || !dish.value) return
-  adding.value = true
-
-  try {
-    const newItem = { dish_id: dishId.value, quantity: quantity.value }
-    const currentRes = await getCurrentOrder()
-    const current = currentRes.data
-
-    let updateRes
-    if (current?.status === 'draft') {
-      // 已有草稿：合并进去，同一道菜累加数量
-      const items = current.items.map(item => ({
-        dish_id: item.dishId,
-        quantity: item.quantity,
-        notes: item.notes,
-      }))
-      const existing = items.find(i => i.dish_id === newItem.dish_id)
-      if (existing) {
-        existing.quantity += newItem.quantity
-      } else {
-        items.push({ ...newItem, notes: '' })
-      }
-      updateRes = await updateOrderItems(current.orderId, items)
-    } else {
-      // 没有草稿：带着这道菜创建订单；若有进行中的订单，服务端会返回提示
-      updateRes = await createOrder({
-        role_mode: userStore.partner ? 'self_order_partner_cook' : 'self_order_self_cook',
-        items: [newItem],
-      })
-    }
-
-    if (updateRes.success) {
-      uni.showToast({ title: '已加入本餐', icon: 'success' })
-      setTimeout(() => {
-        uni.navigateBack()
-      }, 1000)
-    } else {
-      uni.showToast({ title: updateRes.message || '加入失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '操作失败', icon: 'none' })
-  } finally {
-    adding.value = false
-  }
-}
-
 onLoad((options) => {
   const id = Number(options?.id)
   if (!id) {
@@ -206,6 +159,7 @@ onLoad((options) => {
 // 编辑后返回时也要刷新
 onShow(() => {
   if (dishId.value) fetchDish(dishId.value)
+  meal.refresh().catch(() => {})
 })
 
 function goEdit() {
@@ -238,52 +192,98 @@ async function removeDish() {
 </script>
 
 <style scoped>
+.dish-page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
+  background-color: var(--bg);
+}
+
 .photo {
   display: block;
   width: 100%;
-  height: 440rpx;
-  margin-bottom: 36rpx;
-  border-radius: var(--radius);
+  height: 560rpx;
 }
 
-.dish-meta {
-  display: block;
-  margin-top: 8rpx;
-  font-size: 27rpx;
-  color: var(--ink-3);
+.sheet {
+  position: relative;
+  padding: 36rpx 32rpx 28rpx;
+  margin-top: -44rpx;
+  background-color: var(--surface);
+  border-radius: 40rpx 40rpx 28rpx 28rpx;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+
+.tag {
+  padding: 6rpx 18rpx;
+  font-size: 23rpx;
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  border-radius: 12rpx;
 }
 
 .description {
   display: block;
-  margin-top: 20rpx;
-  font-size: 30rpx;
-  line-height: 1.7;
+  margin-top: 18rpx;
+  font-size: 28rpx;
+  line-height: 1.6;
   color: var(--ink-2);
 }
 
-.section-header {
+.pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64rpx;
+  padding-top: 20rpx;
+  margin-top: 20rpx;
+  border-top: 1px solid var(--line);
+}
+
+.add-btn {
+  padding: 0 34rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  line-height: 64rpx;
+  color: #ffffff;
+  background: var(--accent-grad);
+  border-radius: 32rpx;
+}
+
+.block {
+  margin: 20rpx 24rpx 0;
+}
+
+.block-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 16rpx;
+  margin-bottom: 18rpx;
 }
 
 .ingredients {
-  padding: 8rpx 32rpx;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
 }
 
-.ingredient-row {
+.ingredient {
+  box-sizing: border-box;
   display: flex;
   justify-content: space-between;
-  gap: 32rpx;
-  padding: 22rpx 0;
-  font-size: 30rpx;
+  gap: 12rpx;
+  width: calc(50% - 8rpx);
+  padding: 18rpx 20rpx;
+  font-size: 27rpx;
   color: var(--ink);
-  border-bottom: 1px solid var(--line);
-}
-
-.ingredient-row:last-child {
-  border-bottom: none;
+  background-color: var(--fill);
+  border-radius: 18rpx;
 }
 
 .ingredient-amount {
@@ -292,18 +292,22 @@ async function removeDish() {
 
 .step-item {
   display: flex;
-  gap: 24rpx;
-  padding: 20rpx 0;
+  gap: 20rpx;
+  padding: 14rpx 0;
 }
 
 .step-number {
   flex-shrink: 0;
   width: 44rpx;
-  font-family: var(--serif);
-  font-size: 40rpx;
-  font-weight: 600;
-  line-height: 50rpx;
-  color: var(--accent);
+  height: 44rpx;
+  margin-top: 2rpx;
+  font-size: 25rpx;
+  font-weight: 700;
+  line-height: 44rpx;
+  text-align: center;
+  color: var(--ink);
+  background-color: var(--sun);
+  border-radius: 50%;
 }
 
 .step-content {
@@ -313,8 +317,8 @@ async function removeDish() {
 
 .step-desc {
   display: block;
-  font-size: 30rpx;
-  line-height: 1.7;
+  font-size: 29rpx;
+  line-height: 1.65;
   color: var(--ink);
 }
 
@@ -322,12 +326,12 @@ async function removeDish() {
   display: flex;
   justify-content: center;
   gap: 32rpx;
-  padding-top: 40rpx;
+  padding: 28rpx 0;
 }
 
 .manage-link {
-  padding: 16rpx;
-  font-size: 27rpx;
+  padding: 12rpx;
+  font-size: 26rpx;
   color: var(--ink-3);
 }
 </style>

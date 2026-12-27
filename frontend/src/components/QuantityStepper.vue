@@ -1,14 +1,16 @@
 <template>
   <view class="quantity">
+    <template v-if="value > 0">
+      <view
+        class="qty-btn minus"
+        @tap.stop="emit('decrease')"
+      >
+        <text>−</text>
+      </view>
+      <text class="qty-value">{{ value }}</text>
+    </template>
     <view
-      class="qty-btn"
-      @tap.stop="emit('decrease')"
-    >
-      <text>−</text>
-    </view>
-    <text class="qty-value">{{ value }}</text>
-    <view
-      class="qty-btn"
+      class="qty-btn plus"
       @tap.stop="emit('increase')"
     >
       <text>+</text>
@@ -18,6 +20,7 @@
 
 <script setup lang="ts">
 defineProps<{
+  /** 为 0 时只显示加号 */
   value: number
 }>()
 
@@ -31,25 +34,36 @@ const emit = defineEmits<{
 .quantity {
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  flex-shrink: 0;
 }
 
 .qty-btn {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 60rpx;
-  height: 60rpx;
-  font-size: 34rpx;
-  color: var(--ink);
-  background-color: var(--fill);
+  width: 52rpx;
+  height: 52rpx;
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1;
   border-radius: 50%;
 }
 
+.minus {
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.plus {
+  color: #ffffff;
+  background: var(--accent-grad);
+}
+
 .qty-value {
-  min-width: 48rpx;
-  font-size: 30rpx;
-  font-weight: 500;
+  min-width: 52rpx;
+  font-size: 29rpx;
+  font-weight: 600;
   text-align: center;
   color: var(--ink);
 }

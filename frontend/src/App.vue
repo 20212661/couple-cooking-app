@@ -22,23 +22,28 @@ onLaunch(async () => {
  */
 page {
   /* 底色与文字 */
-  --bg: #faf9f5;
+  --bg: #f8f4f2;
+  /* 页面顶部的浅粉色，要和 pages.json 的导航栏颜色一致 */
+  --wash: #ffdfe1;
   --surface: #ffffff;
-  --fill: #f0eee6;
-  --line: #e8e6dc;
-  --control: #96948b;
-  --ink: #1f1e1d;
-  --ink-2: #5e5d59;
-  --ink-3: #73726c;
-  /* 陶土色：主要操作和当前进度；橄榄绿：已完成 */
-  --accent: #ba5636;
-  --accent-soft: #f7ebe1;
-  --done: #5f7148;
-  --done-soft: #edf0e6;
-  --danger: #b3402e;
-  /* 标题用衬线体，系统没有时退回默认字体 */
-  --serif: Georgia, 'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', 'Source Han Serif SC', serif;
-  --radius: 24rpx;
+  --fill: #f7f0ee;
+  --line: #f2e9e6;
+  --control: #a08f90;
+  --ink: #2b2023;
+  --ink-2: #6a5c5f;
+  --ink-3: #807275;
+  /* 莓果粉：主要操作、当前进度和「我」；蓝色：另一半；绿色：已完成 */
+  --accent: #d9345a;
+  --accent-soft: #ffebee;
+  --accent-grad: linear-gradient(90deg, #f0506e, #d9345a);
+  --partner: #2c6acb;
+  --partner-soft: #e7f0ff;
+  --done: #1c7f57;
+  --done-soft: #e3f6ec;
+  --sun: #ffd451;
+  --danger: #c4302b;
+  --radius: 28rpx;
+  --shadow: 0 6rpx 24rpx rgba(120, 50, 60, 0.07);
 
   background-color: var(--bg);
   color: var(--ink);
@@ -49,8 +54,8 @@ page {
 .ui-page {
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
-  background-color: var(--bg);
+  padding: 24rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, var(--wash) 0, var(--bg) 420rpx);
 }
 
 /* 底部有固定操作栏的页面 */
@@ -61,40 +66,37 @@ page {
 /* 文字 */
 .ui-h1 {
   display: block;
-  font-family: var(--serif);
-  font-size: 48rpx;
-  font-weight: 600;
+  font-size: 44rpx;
+  font-weight: 700;
   line-height: 1.35;
   color: var(--ink);
 }
 
 .ui-h2 {
   display: block;
-  font-family: var(--serif);
-  font-size: 34rpx;
-  font-weight: 600;
+  font-size: 32rpx;
+  font-weight: 700;
   line-height: 1.4;
   color: var(--ink);
 }
 
 .ui-hint {
   display: block;
-  font-size: 26rpx;
+  font-size: 25rpx;
   line-height: 1.6;
   color: var(--ink-3);
 }
 
-/* 卡片：用细边框区分层次，不用阴影 */
 .ui-card {
   box-sizing: border-box;
-  padding: 32rpx;
+  padding: 28rpx;
   background-color: var(--surface);
-  border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 .ui-section {
-  margin-top: 48rpx;
+  margin-top: 24rpx;
 }
 
 .ui-section > .ui-h2 {
@@ -111,12 +113,12 @@ page {
   margin: 0;
   padding: 0 40rpx;
   font-size: 30rpx;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   color: var(--ink);
-  background-color: var(--fill);
+  background: var(--fill);
   border: none;
-  border-radius: 20rpx;
+  border-radius: 46rpx;
 }
 
 .ui-btn::after {
@@ -125,7 +127,7 @@ page {
 
 .ui-btn.primary {
   color: #ffffff;
-  background-color: var(--accent);
+  background: var(--accent-grad);
 }
 
 .ui-btn.grow {
@@ -139,13 +141,13 @@ page {
 /* 盖掉原生 button 自带的禁用样式 */
 .ui-btn.ui-btn[disabled] {
   color: var(--ink);
-  background-color: var(--fill);
+  background: var(--fill);
   opacity: 0.45;
 }
 
 .ui-btn.primary[disabled] {
   color: #ffffff;
-  background-color: var(--accent);
+  background: var(--accent-grad);
 }
 
 /* 固定在底部的操作栏 */
@@ -158,9 +160,43 @@ page {
   display: flex;
   align-items: center;
   gap: 20rpx;
-  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+  background-color: var(--surface);
+  box-shadow: 0 -6rpx 24rpx rgba(120, 50, 60, 0.07);
+}
+
+/* 从底部弹出的面板 */
+.ui-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  background-color: rgba(43, 32, 35, 0.5);
+}
+
+.ui-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 36rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
   background-color: var(--bg);
-  border-top: 1px solid var(--line);
+  border-radius: 36rpx 36rpx 0 0;
+}
+
+.ui-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.ui-sheet-action {
+  padding: 12rpx 0 12rpx 32rpx;
+  font-size: 27rpx;
+  color: var(--ink-3);
 }
 
 /* 输入框 */
@@ -170,9 +206,8 @@ page {
   padding: 0 24rpx;
   font-size: 28rpx;
   color: var(--ink);
-  background-color: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 16rpx;
+  background-color: var(--fill);
+  border-radius: 20rpx;
 }
 
 /* 加载中、出错、没有内容 */

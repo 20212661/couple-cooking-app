@@ -2,14 +2,15 @@ export interface RoleModeInfo {
   value: string
   title: string
   desc: string
+  icon: string
 }
 
 /** 四种用餐模式，文案均以当前用户的视角描述 */
 export const ROLE_MODES: RoleModeInfo[] = [
-  { value: 'self_order_partner_cook', title: '我点TA做', desc: '我来点菜，TA来做饭' },
-  { value: 'partner_order_self_cook', title: 'TA点我做', desc: 'TA来点菜，我来做饭' },
-  { value: 'together', title: '一起做', desc: '一起商量，一起动手' },
-  { value: 'self_order_self_cook', title: '自己做自己吃', desc: '自己搞定一切' },
+  { value: 'self_order_partner_cook', title: '我点TA做', desc: '我来点菜，TA来做饭', icon: '/static/icon/cook.png' },
+  { value: 'partner_order_self_cook', title: 'TA点我做', desc: 'TA来点菜，我来做饭', icon: '/static/icon/cooking.png' },
+  { value: 'together', title: '一起做', desc: '一起商量，一起动手', icon: '/static/icon/together.png' },
+  { value: 'self_order_self_cook', title: '自己做自己吃', desc: '自己搞定一切', icon: '/static/icon/solo.png' },
 ]
 
 interface OrderRoles {

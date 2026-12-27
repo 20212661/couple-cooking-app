@@ -22,11 +22,20 @@
 
     <template v-else-if="order">
       <!-- 现在到哪一步 -->
-      <text class="ui-hint">{{ roleLabelForUser(order, currentUserId) }}</text>
-      <text class="ui-h1">{{ orderHeadline(order, currentUserId) }}</text>
+      <view class="hero">
+        <view class="hero-text">
+          <text class="ui-h1">{{ orderHeadline(order, currentUserId) }}</text>
+          <text class="hero-role">{{ roleLabelForUser(order, currentUserId) }}</text>
+        </view>
+        <image
+          class="hero-icon"
+          :src="statusIcon(order.status)"
+          mode="aspectFit"
+        />
+      </view>
       <view
         v-if="order.status !== 'cancelled'"
-        class="status"
+        class="ui-card"
       >
         <OrderStatusBar :status="order.status" />
       </view>
@@ -42,7 +51,7 @@
         </text>
         <view class="switch-actions">
           <view
-            class="ui-btn grow reject"
+            class="ui-btn grow"
             @tap="handleRejectSwitch"
           >
             <text>拒绝</text>
@@ -79,6 +88,11 @@
           @tap="openTask(task.page)"
         >
           <view class="task-header">
+            <image
+              class="task-icon"
+              :src="task.icon"
+              mode="aspectFit"
+            />
             <text class="task-title">{{ task.title }}</text>
             <text class="task-count">{{ task.done }}/{{ task.total }} ›</text>
           </view>
@@ -95,7 +109,7 @@
         </view>
       </view>
 
-      <view class="ui-section">
+      <view class="ui-card ui-section">
         <text class="ui-h2">分工</text>
         <RoleStatusCard
           :diner-user-id="order.dinerUserId"
@@ -110,26 +124,19 @@
       </view>
 
       <!-- 每道菜拆成几步，做到哪一步 -->
-      <view class="ui-section">
+      <view class="ui-card ui-section">
         <text class="ui-h2">菜品清单</text>
-        <view class="ui-card dishes">
+        <view>
           <view
             v-for="dish in dishes"
             :key="dish.itemId"
             class="dish-item"
           >
             <image
-              v-if="dish.imageUrl"
               class="dish-thumb"
-              :src="resolveImageUrl(dish.imageUrl)"
+              :src="dish.image"
               mode="aspectFill"
             />
-            <view
-              v-else
-              class="dish-thumb"
-            >
-              <text>{{ dish.name.slice(0, 1) }}</text>
-            </view>
             <view class="dish-info">
               <text class="dish-name">{{ dish.name }}{{ dish.quantity > 1 ? ` ×${dish.quantity}` : '' }}</text>
               <text
@@ -203,17 +210,17 @@
     <!-- 切换角色 -->
     <view
       v-if="showSwitchModal"
-      class="modal-overlay"
+      class="ui-mask"
       @tap="showSwitchModal = false"
     >
       <view
-        class="modal-content"
+        class="ui-sheet"
         @tap.stop
       >
-        <view class="modal-header">
+        <view class="ui-sheet-header">
           <text class="ui-h2">切换本餐角色</text>
           <text
-            class="modal-close"
+            class="ui-sheet-action"
             @tap="showSwitchModal = false"
           >
             关闭
@@ -247,10 +254,10 @@ import {
   submitOrder,
 } from '../../api/order'
 import type { OrderDetail } from '../../api/order'
-import { resolveImageUrl } from '../../api/request'
 import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
-import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
+import { dishImage } from '../../utils/dish'
+import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress, statusIcon } from '../../utils/order'
 import { partnerRequestTitle, roleLabelForUser, roleModeForUser, roleModeTitle } from '../../utils/role'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
@@ -369,12 +376,14 @@ const tasks = computed(() => {
   const shopping = {
     title: '买菜清单',
     page: 'shopping',
+    icon: '/static/icon/bag.png',
     claims: claims(current.shoppingItems),
     ...shoppingProgress(current),
   }
   const cooking = {
     title: '做饭步骤',
     page: 'cooking',
+    icon: '/static/icon/cooking.png',
     claims: claims(current.cookingSteps),
     ...cookingProgress(current),
   }
@@ -399,7 +408,7 @@ const dishes = computed(() => {
     return {
       itemId: item.itemId,
       name: item.dish.name,
-      imageUrl: item.dish.imageUrl,
+      image: dishImage(item.dish),
       quantity: item.quantity,
       notes: item.notes,
       stepText,
@@ -477,28 +486,54 @@ function openTask(page: string) {
 </script>
 
 <style scoped>
-.status {
-  margin-top: 32rpx;
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 4rpx 8rpx 28rpx;
+}
+
+.hero-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-role {
+  display: inline-block;
+  padding: 6rpx 18rpx;
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--accent);
+  background-color: var(--surface);
+  border-radius: 24rpx;
+}
+
+.hero-icon {
+  flex-shrink: 0;
+  width: 148rpx;
+  height: 148rpx;
 }
 
 .switch-request {
-  padding: 32rpx;
-  margin-top: 36rpx;
-  background-color: var(--accent-soft);
+  padding: 28rpx;
+  margin-top: 24rpx;
+  background-color: var(--surface);
+  border: 2px solid var(--accent);
   border-radius: var(--radius);
 }
 
 .switch-title {
   display: block;
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
 .switch-desc {
   display: block;
   margin-top: 8rpx;
-  font-size: 28rpx;
+  font-size: 27rpx;
   line-height: 1.6;
   color: var(--ink-2);
 }
@@ -506,70 +541,57 @@ function openTask(page: string) {
 .switch-actions {
   display: flex;
   gap: 20rpx;
-  margin-top: 28rpx;
-}
-
-.reject {
-  background-color: var(--surface);
+  margin-top: 24rpx;
 }
 
 .tasks {
   display: flex;
   flex-direction: column;
   gap: 20rpx;
-  margin-top: 36rpx;
+  margin-top: 24rpx;
 }
 
 .task-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20rpx;
+  gap: 14rpx;
+  margin-bottom: 18rpx;
+}
+
+.task-icon {
+  width: 60rpx;
+  height: 60rpx;
 }
 
 .task-claims {
-  margin-top: 16rpx;
+  margin-top: 14rpx;
 }
 
 .task-title {
-  font-size: 32rpx;
-  font-weight: 600;
+  flex: 1;
+  font-size: 31rpx;
+  font-weight: 700;
   color: var(--ink);
 }
 
 .task-count {
   font-size: 28rpx;
-  color: var(--ink-2);
-}
-
-.dishes {
-  padding: 8rpx 32rpx;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .dish-item {
   display: flex;
   align-items: center;
-  gap: 24rpx;
-  padding: 24rpx 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.dish-item:last-child {
-  border-bottom: none;
+  gap: 20rpx;
+  padding: 14rpx 0;
 }
 
 .dish-thumb {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  width: 88rpx;
-  height: 88rpx;
-  font-family: var(--serif);
-  font-size: 36rpx;
-  color: var(--ink-3);
-  background-color: var(--fill);
-  border-radius: 16rpx;
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 20rpx;
 }
 
 .dish-info {
@@ -579,8 +601,8 @@ function openTask(page: string) {
 
 .dish-name {
   display: block;
-  font-size: 30rpx;
-  font-weight: 500;
+  font-size: 29rpx;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -590,46 +612,13 @@ function openTask(page: string) {
 
 .cancel-link {
   display: block;
-  padding: 44rpx 0 16rpx;
-  font-size: 27rpx;
+  padding: 40rpx 0 16rpx;
+  font-size: 26rpx;
   text-align: center;
   color: var(--ink-3);
 }
 
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: flex-end;
-  background-color: rgba(31, 30, 29, 0.45);
-}
-
-.modal-content {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 40rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
-  background-color: var(--bg);
-  border-radius: 32rpx 32rpx 0 0;
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 28rpx;
-}
-
-.modal-close {
-  padding: 12rpx 0 12rpx 32rpx;
-  font-size: 28rpx;
-  color: var(--ink-3);
-}
-
 .modal-btn {
-  margin-top: 32rpx;
+  margin-top: 28rpx;
 }
 </style>

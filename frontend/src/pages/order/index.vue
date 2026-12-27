@@ -1,6 +1,5 @@
 <template>
   <view class="ui-page">
-    <text class="ui-h2">这一餐</text>
     <view class="current">
       <MealCard
         v-if="currentOrder"
@@ -12,13 +11,18 @@
         v-else
         class="ui-card empty"
       >
+        <image
+          class="empty-icon"
+          src="/static/icon/pot.png"
+          mode="aspectFit"
+        />
         <text class="ui-hint">{{ emptyCurrentText }}</text>
         <view
           v-if="loaded"
           class="ui-btn primary create-btn"
           @tap="goCreate"
         >
-          <text>去下单</text>
+          <text>去点菜</text>
         </view>
       </view>
     </view>
@@ -89,7 +93,7 @@ function goDetail(orderId: number) {
 }
 
 function goCreate() {
-  uni.navigateTo({ url: '/pages/order/create' })
+  uni.switchTab({ url: '/pages/index/index' })
 }
 
 // 每次切回来都刷新，这样能看到另一半的操作
@@ -115,15 +119,20 @@ onPullDownRefresh(async () => {
 
 <style scoped>
 .current {
-  margin-top: 20rpx;
+  margin-bottom: 36rpx;
+}
+
+.empty-icon {
+  width: 140rpx;
+  height: 140rpx;
 }
 
 .empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28rpx;
-  padding: 56rpx 32rpx;
+  gap: 20rpx;
+  padding: 40rpx 32rpx;
 }
 
 .create-btn {
@@ -131,10 +140,6 @@ onPullDownRefresh(async () => {
 }
 
 .history-row {
-  border-bottom: 1px solid var(--line);
-}
-
-.history-row:last-child {
-  border-bottom: none;
+  margin-bottom: 20rpx;
 }
 </style>

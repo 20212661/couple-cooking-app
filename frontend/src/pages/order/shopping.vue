@@ -21,14 +21,21 @@
     </view>
 
     <template v-else>
-      <view class="progress-header">
-        <text class="ui-h2">{{ allDone ? '全部买齐啦！' : '买菜进度' }}</text>
-        <text class="progress-count">{{ checkedCount }}/{{ items.length }}</text>
+      <view class="ui-card">
+        <view class="progress-header">
+          <image
+            class="progress-icon"
+            src="/static/icon/bag.png"
+            mode="aspectFit"
+          />
+          <text class="ui-h2">{{ allDone ? '全部买齐啦！' : '买菜进度' }}</text>
+          <text class="progress-count">{{ checkedCount }}/{{ items.length }}</text>
+        </view>
+        <ProgressBar
+          :done="checkedCount"
+          :total="items.length"
+        />
       </view>
-      <ProgressBar
-        :done="checkedCount"
-        :total="items.length"
-      />
 
       <view
         v-if="items.length > 0"
@@ -228,19 +235,29 @@ async function handleAdd() {
 <style scoped>
 .progress-header {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 20rpx;
+  align-items: center;
+  gap: 14rpx;
+  margin-bottom: 18rpx;
+}
+
+.progress-header .ui-h2 {
+  flex: 1;
+}
+
+.progress-icon {
+  width: 68rpx;
+  height: 68rpx;
 }
 
 .progress-count {
-  font-size: 30rpx;
-  color: var(--ink-2);
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .items-list {
   padding: 4rpx 32rpx;
-  margin-top: 36rpx;
+  margin-top: 20rpx;
 }
 
 .item-row {

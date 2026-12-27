@@ -18,8 +18,8 @@ export function canUserCook(order: OrderDetail, userId: number): boolean {
 export function orderHeadline(order: OrderDetail, userId: number): string {
   const canCook = canUserCook(order, userId)
   const map: Record<string, string> = {
-    'draft': '正在选菜中，选好就提交吧',
-    'pending_confirm': canCook ? '等你确认接单' : '已提交，等待对方确认接单',
+    'draft': '正在选菜中，选好就提交',
+    'pending_confirm': canCook ? '等你确认接单' : '已提交，等TA接单',
     'waiting_shopping': canCook ? '已确认！快去买菜吧' : 'TA接单了，正在买菜',
     'cooking': canCook ? '开始做饭啦，跟着步骤来' : 'TA正在做饭，等着开饭吧',
     'completed': '这餐完成啦，好吃！',
@@ -63,4 +63,17 @@ export function claimSummary(tasks: Task[], userId: number, partnerName: string)
     describe(partnerName, claimed.filter((t) => t.assigneeUserId !== userId)),
     free > 0 ? `${free} 项没人认领` : '',
   ].filter(Boolean).join(' · ')
+}
+
+const STATUS_ICONS: Record<string, string> = {
+  draft: 'plate',
+  pending_confirm: 'letter',
+  waiting_shopping: 'bag',
+  cooking: 'cooking',
+  completed: 'party',
+  cancelled: 'waiting',
+}
+
+export function statusIcon(status: string): string {
+  return `/static/icon/${STATUS_ICONS[status] ?? 'plate'}.png`
 }

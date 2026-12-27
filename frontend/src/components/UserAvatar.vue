@@ -23,8 +23,8 @@ withDefaults(defineProps<{
   name: string
   size?: 'small' | 'medium' | 'large'
   /** 没有头像时的底色，用来区分两个人 */
-  tone?: 'clay' | 'olive'
-}>(), { size: 'medium', tone: 'clay' })
+  tone?: 'me' | 'partner'
+}>(), { size: 'medium', tone: 'me' })
 </script>
 
 <style scoped>
@@ -33,20 +33,21 @@ withDefaults(defineProps<{
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
   overflow: hidden;
-  font-family: var(--serif);
-  font-weight: 600;
+  border: 4rpx solid #ffffff;
+  font-weight: 700;
   border-radius: 50%;
 }
 
-.clay {
+.me {
   color: var(--accent);
   background-color: var(--accent-soft);
 }
 
-.olive {
-  color: var(--done);
-  background-color: var(--done-soft);
+.partner {
+  color: var(--partner);
+  background-color: var(--partner-soft);
 }
 
 .small {

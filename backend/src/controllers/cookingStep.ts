@@ -44,21 +44,37 @@ function findCookingStep(req: Request): CookingStepRow & { order_status: OrderSt
 /** 订单的全部步骤，按菜品分组 */
 function buildCookingSteps(db: Database.Database, order: OrderRow) {
   const steps = db.prepare(
-    `SELECT cs.*, d.name AS dish_name
+    `SELECT cs.*, d.name AS dish_name, d.image_url AS dish_image_url, d.category AS dish_category
      FROM order_cooking_steps cs
      JOIN dishes d ON cs.dish_id = d.dish_id
      WHERE cs.order_id = ?
      ORDER BY cs.dish_id, cs.step_number`
-  ).all(order.order_id) as (CookingStepRow & { dish_name: string })[];
+  ).all(order.order_id) as (CookingStepRow & {
+    dish_name: string;
+    dish_image_url: string;
+    dish_category: string;
+  })[];
 
   const dishes = new Map<
     number,
-    { dishId: number; dishName: string; steps: ReturnType<typeof toCookingStep>[] }
+    {
+      dishId: number;
+      dishName: string;
+      imageUrl: string;
+      category: string;
+      steps: ReturnType<typeof toCookingStep>[];
+    }
   >();
   for (const step of steps) {
     let group = dishes.get(step.dish_id);
     if (!group) {
-      group = { dishId: step.dish_id, dishName: step.dish_name, steps: [] };
+      group = {
+        dishId: step.dish_id,
+        dishName: step.dish_name,
+        imageUrl: step.dish_image_url,
+        category: step.dish_category,
+        steps: [],
+      };
       dishes.set(step.dish_id, group);
     }
     group.steps.push(toCookingStep(step));

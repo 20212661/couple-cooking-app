@@ -1,152 +1,210 @@
 <template>
-  <view class="home">
+  <view
+    class="home"
+    :style="{ paddingTop: statusBarHeight + 'px' }"
+  >
     <view class="header">
-      <text class="ui-h1">今天吃什么</text>
-      <text
-        class="add-dish"
-        @tap="goAddDish"
-      >
-        + 加菜
-      </text>
+      <CoupleAvatars />
+      <view class="header-text">
+        <text class="header-title">今天吃什么呀</text>
+        <text class="header-names">{{ kitchenName }}</text>
+      </view>
     </view>
 
-    <scroll-view
-      scroll-y
-      class="dish-scroll"
-      refresher-enabled
-      :refresher-triggered="refreshing"
-      @refresherrefresh="onRefresh"
+    <!-- 正在进行的这一餐 -->
+    <view
+      v-if="meal.currentOrder"
+      class="current-meal"
     >
-      <!-- 正在进行的这一餐 -->
-      <view
-        v-if="currentOrder"
-        class="current-meal"
-      >
-        <MealCard
-          :order="currentOrder"
-          :current-user-id="userStore.profile?.userId ?? 0"
-          @select="goOrder"
-        />
-      </view>
-
-      <view class="tabs">
-        <CategoryTabs
-          :active="activeCategory"
-          @select="switchCategory"
-        />
-      </view>
-
-      <EmptyState
-        v-if="!dishes.length"
-        :text="loading ? '加载中...' : emptyText"
+      <MealCard
+        :order="meal.currentOrder"
+        :current-user-id="userStore.profile?.userId ?? 0"
+        @select="goOrder"
       />
-      <view
-        v-else
-        class="dish-list"
+    </view>
+
+    <view class="menu">
+      <!-- 左侧分类 -->
+      <scroll-view
+        scroll-y
+        class="sidebar"
       >
         <view
-          v-for="dish in dishes"
-          :key="dish.dishId"
-          class="dish-row"
+          v-for="(section, index) in sections"
+          :key="section.name"
+          class="tab-item"
+          :class="{ active: index === activeSection }"
+          @tap="goSection(index)"
         >
+          <text>{{ section.name }}</text>
+        </view>
+        <view
+          class="add-dish"
+          @tap="goAddDish"
+        >
+          <text>+ 加菜</text>
+        </view>
+      </scroll-view>
+
+      <!-- 右侧菜品 -->
+      <scroll-view
+        scroll-y
+        scroll-with-animation
+        class="dish-scroll"
+        :scroll-into-view="scrollTarget"
+        refresher-enabled
+        :refresher-triggered="refreshing"
+        @refresherrefresh="onRefresh"
+        @scroll="onScroll"
+      >
+        <EmptyState
+          v-if="!dishes.length"
+          :text="loading ? '加载中...' : emptyText"
+        />
+        <view
+          v-for="(section, index) in sections"
+          :id="`section-${index}`"
+          :key="section.name"
+          class="dish-section"
+        >
+          <text class="section-name">{{ section.name }}</text>
           <DishCard
+            v-for="dish in section.dishes"
+            :key="dish.dishId"
             :dish="dish"
+            :pickable="meal.canPick"
             @select="goDetail(dish.dishId)"
           />
         </view>
-      </view>
-    </scroll-view>
-
-    <!-- 有进行中的订单时不能再下单，入口换成上面的卡片 -->
-    <view
-      v-if="orderLoaded && !currentOrder"
-      class="fab-wrap"
-    >
-      <view
-        class="ui-btn primary fab"
-        @tap="goCreateOrder"
-      >
-        <text>开始点菜</text>
-      </view>
+        <view class="list-end" />
+      </scroll-view>
     </view>
+
+    <!-- 已提交的订单进度在上方的卡片里，不用再占底部 -->
+    <CartBar
+      v-if="meal.canPick"
+      above-tab-bar
+    />
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getDishes } from '../../api/dish'
 import type { DishItem } from '../../api/dish'
-import { getCurrentOrder } from '../../api/order'
-import type { OrderDetail } from '../../api/order'
-import CategoryTabs from '../../components/CategoryTabs.vue'
+import CartBar from '../../components/CartBar.vue'
+import CoupleAvatars from '../../components/CoupleAvatars.vue'
 import DishCard from '../../components/DishCard.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import MealCard from '../../components/MealCard.vue'
+import { useCartStore } from '../../stores/cart'
+import { useMealStore } from '../../stores/meal'
 import { useUserStore } from '../../stores/user'
+import { DISH_CATEGORIES } from '../../utils/dish'
+import { statusBarHeight } from '../../utils/layout'
 import { usePolling } from '../../utils/polling'
 
 const userStore = useUserStore()
+const cart = useCartStore()
+const meal = useMealStore()
 
-const activeCategory = ref('全部')
 const dishes = ref<DishItem[]>([])
 const loading = ref(false)
 const refreshing = ref(false)
 const emptyText = ref('')
-let latestRequest = 0
 
-const currentOrder = ref<OrderDetail | null>(null)
-const orderLoaded = ref(false)
+const kitchenName = computed(() => {
+  const me = userStore.profile?.nickname ?? ''
+  return userStore.partner ? `${me} 和 ${userStore.partner.nickname} 的小厨房` : `${me} 的小厨房`
+})
+
+/** 按分类分组，没有菜的分类不显示 */
+const sections = computed(() =>
+  DISH_CATEGORIES
+    .map((name) => ({ name, dishes: dishes.value.filter((d) => d.category === name) }))
+    .filter((s) => s.dishes.length > 0)
+)
 
 async function fetchDishes() {
   // 未登录时由 App.vue 跳转登录页，这里不必再发请求
   if (!userStore.isLoggedIn()) return
-
-  // 快速切换分类时，丢弃先发后到的旧响应
-  const requestId = ++latestRequest
   loading.value = true
   try {
-    const res = await getDishes(activeCategory.value)
-    if (requestId !== latestRequest) return
-    dishes.value = res.data ?? []
-    emptyText.value = res.success ? '还没有菜品，点右上角「加菜」添加吧' : res.message || '加载失败'
+    const res = await getDishes()
+    if (res.success && res.data) {
+      dishes.value = res.data
+      cart.sync(res.data)
+    }
+    emptyText.value = res.success ? '还没有菜品，点左边「加菜」添加吧' : res.message || '加载失败'
   } catch {
-    if (requestId !== latestRequest) return
     emptyText.value = '加载失败，请下拉重试'
     uni.showToast({ title: '加载失败', icon: 'none' })
   } finally {
-    if (requestId === latestRequest) {
-      loading.value = false
-      refreshing.value = false
-    }
+    loading.value = false
+    refreshing.value = false
   }
 }
 
-/** 菜单是主要内容，这一餐的进度加载失败时不打扰用户，等下次刷新 */
-async function fetchCurrentOrder() {
-  if (!userStore.isLoggedIn()) return
-  const res = await getCurrentOrder()
-  if (!res.success) return
-  currentOrder.value = res.data ?? null
-  orderLoaded.value = true
+async function refreshMeal() {
+  if (userStore.isLoggedIn()) await meal.refresh()
 }
 
-function refreshCurrentOrder() {
-  fetchCurrentOrder().catch(() => {})
+usePolling(refreshMeal)
+
+// 左侧分类和右侧列表联动
+const activeSection = ref(0)
+const scrollTarget = ref('')
+/** 每个分类在列表里的起始位置，单位 px */
+let sectionTops: number[] = []
+let scrollTop = 0
+/** 点击分类后列表会自动滚动，这段时间内不要反过来改变选中的分类 */
+let jumpingUntil = 0
+
+interface Rect {
+  top: number
 }
 
-usePolling(fetchCurrentOrder)
+function measureSections() {
+  uni.createSelectorQuery()
+    .select('.dish-scroll').boundingClientRect()
+    .selectAll('.dish-section').boundingClientRect()
+    .exec((result) => {
+      const [box, rects] = result as [Rect | null, Rect[] | null]
+      if (!box || !rects) return
+      sectionTops = rects.map((r) => r.top - box.top + scrollTop)
+    })
+}
 
-function switchCategory(cat: string) {
-  if (activeCategory.value === cat) return
-  activeCategory.value = cat
-  fetchDishes()
+watch(sections, async () => {
+  activeSection.value = Math.min(activeSection.value, Math.max(0, sections.value.length - 1))
+  await nextTick()
+  measureSections()
+})
+
+function onScroll(e: { detail: { scrollTop: number } }) {
+  scrollTop = e.detail.scrollTop
+  if (Date.now() < jumpingUntil || sectionTops.length === 0) return
+  let current = 0
+  sectionTops.forEach((top, index) => {
+    if (top <= scrollTop + 20) current = index
+  })
+  activeSection.value = current
+}
+
+async function goSection(index: number) {
+  jumpingUntil = Date.now() + 800
+  activeSection.value = index
+  // 目标没变时不会再次滚动，先清空
+  scrollTarget.value = ''
+  await nextTick()
+  scrollTarget.value = `section-${index}`
 }
 
 function onRefresh() {
   refreshing.value = true
   fetchDishes()
-  refreshCurrentOrder()
+  refreshMeal().catch(() => {})
 }
 
 function goDetail(dishId: number) {
@@ -161,77 +219,139 @@ function goAddDish() {
   uni.navigateTo({ url: '/pages/dish/edit' })
 }
 
-function goCreateOrder() {
-  uni.navigateTo({ url: '/pages/order/create' })
-}
-
 onShow(() => {
   fetchDishes()
-  refreshCurrentOrder()
+  // 菜单是主要内容，这一餐的进度加载失败时不打扰用户，等下次刷新
+  refreshMeal().catch(() => {})
+  // 另一半可能刚加入或改了昵称
+  if (userStore.isLoggedIn()) userStore.refreshPartner().catch(() => {})
 })
 </script>
 
 <style scoped>
 .home {
-  /* 固定高度，让列表在 scroll-view 内部滚动，下拉刷新才能生效；--window-* 为 H5 的导航栏和 tabBar 高度 */
+  box-sizing: border-box;
+  /* 固定高度，让左右两栏各自滚动；--window-* 为 H5 的导航栏和 tabBar 高度 */
   height: calc(100vh - var(--window-top) - var(--window-bottom));
   display: flex;
   flex-direction: column;
-  background-color: var(--bg);
+  background: linear-gradient(180deg, #ffc9d0 0, var(--wash) 200rpx, var(--bg) 460rpx);
 }
 
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 32rpx 32rpx 24rpx;
+  gap: 20rpx;
+  padding: 20rpx 28rpx 24rpx;
+  /* #ifdef MP-WEIXIN */
+  /* 让出右上角的胶囊按钮 */
+  padding-top: 8rpx;
+  padding-right: 220rpx;
+  /* #endif */
+}
+
+.header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.header-title,
+.header-names {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-title {
+  font-size: 38rpx;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.header-names {
+  margin-top: 2rpx;
+  font-size: 23rpx;
+  color: var(--ink-2);
+}
+
+.current-meal {
+  padding: 0 24rpx 20rpx;
+}
+
+.menu {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--surface);
+  border-radius: 36rpx 36rpx 0 0;
+}
+
+.sidebar {
+  flex-shrink: 0;
+  width: 164rpx;
+  height: 100%;
+  background-color: var(--fill);
+}
+
+.tab-item {
+  position: relative;
+  padding: 34rpx 0;
+  font-size: 27rpx;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.tab-item.active {
+  font-weight: 700;
+  color: var(--ink);
+  background-color: var(--surface);
+}
+
+.tab-item.active::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 8rpx;
+  height: 36rpx;
+  margin-top: -18rpx;
+  content: '';
+  background-color: var(--accent);
+  border-radius: 0 8rpx 8rpx 0;
 }
 
 .add-dish {
-  padding: 16rpx 0 16rpx 32rpx;
-  font-size: 28rpx;
+  padding: 34rpx 0;
+  font-size: 26rpx;
+  font-weight: 600;
+  text-align: center;
   color: var(--accent);
 }
 
 .dish-scroll {
+  box-sizing: border-box;
   flex: 1;
-  min-height: 0;
+  width: 0;
+  height: 100%;
+  padding: 0 24rpx;
 }
 
-.current-meal {
-  padding: 0 32rpx 36rpx;
+.dish-section {
+  padding-top: 24rpx;
 }
 
-.tabs {
-  padding: 0 32rpx;
+.section-name {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--ink-3);
 }
 
-.dish-list {
-  /* 底部留白避开悬浮按钮 */
-  padding: 12rpx 32rpx 160rpx;
-}
-
-.dish-row {
-  border-bottom: 1px solid var(--line);
-}
-
-.dish-row:last-child {
-  border-bottom: none;
-}
-
-.fab-wrap {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--window-bottom) + 32rpx);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.fab {
-  width: 320rpx;
-  border-radius: 46rpx;
-  pointer-events: auto;
+/* 避开底部的购物车 */
+.list-end {
+  height: 180rpx;
 }
 </style>

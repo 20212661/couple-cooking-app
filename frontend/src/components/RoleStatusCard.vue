@@ -9,7 +9,7 @@
         size="small"
         :url="person.avatar"
         :name="person.name"
-        :tone="person.userId === currentUserId ? 'clay' : 'olive'"
+        :tone="person.userId === currentUserId ? 'me' : 'partner'"
       />
       <view class="person-info">
         <text class="person-duty">{{ person.duty }}</text>

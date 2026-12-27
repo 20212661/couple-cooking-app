@@ -54,6 +54,7 @@ function toDishStep(s: DishStepRow) {
 /**
  * GET /api/dishes
  * List dishes for the current couple space, with optional category filter.
+ * cookedCount 是包含这道菜的已完成订单数。
  */
 export function listDishes(req: Request, res: Response): void {
   const { coupleSpaceId } = requireCoupleSpace(req);
@@ -61,11 +62,15 @@ export function listDishes(req: Request, res: Response): void {
 
   const filterByCategory = typeof category === 'string' && category !== '';
   const dishes = getDb().prepare(
-    `SELECT * FROM dishes WHERE couple_space_id = ? AND archived = 0 ${filterByCategory ? 'AND category = ?' : ''}
+    `SELECT dishes.*, (
+       SELECT COUNT(*) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id
+       WHERE oi.dish_id = dishes.dish_id AND o.status = 'completed'
+     ) AS cooked_count
+     FROM dishes WHERE couple_space_id = ? AND archived = 0 ${filterByCategory ? 'AND category = ?' : ''}
      ORDER BY created_at DESC, dish_id ASC`
-  ).all(...(filterByCategory ? [coupleSpaceId, category] : [coupleSpaceId])) as DishRow[];
+  ).all(...(filterByCategory ? [coupleSpaceId, category] : [coupleSpaceId])) as (DishRow & { cooked_count: number })[];
 
-  sendData(res, dishes.map(toDish));
+  sendData(res, dishes.map((d) => ({ ...toDish(d), cookedCount: d.cooked_count })));
 }
 
 /**

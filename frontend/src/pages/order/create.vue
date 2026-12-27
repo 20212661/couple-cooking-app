@@ -1,115 +1,91 @@
 <template>
   <view class="ui-page with-bar">
-    <!-- 第一步：分工 -->
-    <template v-if="step === 1">
-      <text class="ui-h1">这餐怎么分工</text>
-      <text class="ui-hint page-hint">默认由做饭的人买菜，之后也可以各自认领。</text>
-      <RoleModeSelector v-model="roleMode" />
-      <view class="ui-bar">
-        <view
-          class="ui-btn primary grow"
-          :class="{ disabled: !roleMode }"
-          @tap="goToStep2"
-        >
-          <text>下一步：选择菜品</text>
-        </view>
-      </view>
-    </template>
-
-    <!-- 第二步：选菜 -->
-    <template v-if="step === 2">
-      <text class="ui-h1 pick-title">想吃哪几道</text>
-      <CategoryTabs
-        :active="activeCategory"
-        @select="switchCategory"
-      />
-
-      <EmptyState
-        v-if="loadingDishes || !dishes.length"
-        :text="loadingDishes ? '加载菜品中...' : '暂无菜品'"
-      />
+    <view
+      v-if="cart.items.length === 0"
+      class="empty"
+    >
+      <EmptyState text="还没有选菜" />
       <view
-        v-for="dish in dishes"
-        v-else
-        :key="dish.dishId"
-        class="dish-item"
+        class="ui-btn primary"
+        @tap="goMenu"
       >
-        <DishCard :dish="dish">
-          <view
-            v-if="getSelectedQuantity(dish.dishId) === 0"
-            class="add-dish-btn"
-            @tap.stop="addDish(dish)"
-          >
-            <text>加入</text>
-          </view>
-          <QuantityStepper
-            v-else
-            :value="getSelectedQuantity(dish.dishId)"
-            @decrease="decreaseDish(dish.dishId)"
-            @increase="increaseDish(dish.dishId)"
-          />
-        </DishCard>
+        <text>去选菜</text>
       </view>
+    </view>
 
-      <view class="ui-bar">
-        <view
-          class="ui-btn"
-          @tap="step = 1"
+    <template v-else>
+      <view class="ui-card">
+        <text class="ui-h2">这餐谁来做</text>
+        <!-- 这一餐已经有人开始选菜，分工沿用原来的 -->
+        <text
+          v-if="meal.draft"
+          class="ui-hint"
         >
-          <text>上一步</text>
-        </view>
+          {{ roleLabelForUser(meal.draft, userStore.profile?.userId ?? 0) }}，提交前可以在订单里切换
+        </text>
         <view
-          class="ui-btn primary grow"
-          :class="{ disabled: selectedDishes.length === 0 }"
-          @tap="goToStep3"
+          v-else
+          class="modes"
         >
-          <text>{{ selectedDishes.length ? `选好了，共 ${selectedDishes.length} 道` : '还没有选菜' }}</text>
+          <RoleModeSelector v-model="roleMode" />
         </view>
       </view>
-    </template>
 
-    <!-- 第三步：确认 -->
-    <template v-if="step === 3">
-      <text class="ui-h1">确认这一餐</text>
-      <text class="ui-hint page-hint">{{ currentModeInfo.title }}：{{ currentModeInfo.desc }}</text>
+      <view
+        v-if="meal.draft"
+        class="ui-card ui-section"
+      >
+        <text class="ui-h2">这一餐已经有</text>
+        <text class="ui-hint">{{ dishSummary(meal.draft.items) }}</text>
+      </view>
 
-      <view class="ui-card review">
+      <view class="ui-card ui-section">
+        <text class="ui-h2">{{ meal.draft ? '再加上' : '已选的菜' }}</text>
         <view
-          v-for="item in selectedDishes"
-          :key="item.dishId"
+          v-for="item in cart.items"
+          :key="item.dish.dishId"
           class="review-item"
         >
-          <view class="review-info">
-            <text class="review-name">{{ item.name }}</text>
-            <text class="ui-hint">{{ dishMeta(item) }}</text>
-          </view>
-          <QuantityStepper
-            :value="item.quantity"
-            @decrease="decreaseDish(item.dishId)"
-            @increase="increaseDish(item.dishId)"
+          <image
+            class="review-thumb"
+            :src="dishImage(item.dish)"
+            mode="aspectFill"
           />
+          <view class="review-info">
+            <view class="review-main">
+              <text class="review-name">{{ item.dish.name }}</text>
+              <QuantityStepper
+                :value="item.quantity"
+                @decrease="cart.remove(item.dish.dishId)"
+                @increase="cart.add(item.dish)"
+              />
+            </view>
+            <input
+              v-model="item.notes"
+              class="review-notes"
+              maxlength="50"
+              placeholder="口味备注，比如少放辣"
+            >
+          </view>
         </view>
-        <text
-          v-if="selectedDishes.length === 0"
-          class="ui-hint review-item"
-        >
-          还没有选菜，返回修改吧
-        </text>
       </view>
 
       <view class="ui-bar">
+        <!-- 先不提交，另一半可以接着加菜 -->
         <view
-          class="ui-btn"
-          @tap="step = 2"
+          v-if="userStore.partner"
+          class="ui-btn grow"
+          :class="{ disabled: submitting }"
+          @tap="placeOrder(false)"
         >
-          <text>返回修改</text>
+          <text>{{ meal.draft ? '先加进去' : '让TA也选选' }}</text>
         </view>
         <view
           class="ui-btn primary grow"
-          :class="{ disabled: selectedDishes.length === 0 || submitting }"
-          @tap="submitOrder"
+          :class="{ disabled: submitting }"
+          @tap="placeOrder(true)"
         >
-          <text>{{ submitting ? '提交中...' : '确认下单' }}</text>
+          <text>{{ submitting ? '提交中...' : '提交订单' }}</text>
         </view>
       </view>
     </template>
@@ -117,124 +93,63 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import RoleModeSelector from '../../components/RoleModeSelector.vue'
-import CategoryTabs from '../../components/CategoryTabs.vue'
-import DishCard from '../../components/DishCard.vue'
+import { ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import EmptyState from '../../components/EmptyState.vue'
 import QuantityStepper from '../../components/QuantityStepper.vue'
-import { getDishes } from '../../api/dish'
-import type { DishItem } from '../../api/dish'
-import { createOrder } from '../../api/order'
+import RoleModeSelector from '../../components/RoleModeSelector.vue'
+import { createOrder, submitOrder, updateOrderItems } from '../../api/order'
+import { useCartStore } from '../../stores/cart'
+import { useMealStore } from '../../stores/meal'
 import { useUserStore } from '../../stores/user'
-import { dishMeta } from '../../utils/dish'
-import { ROLE_MODES } from '../../utils/role'
-
-interface SelectedDish {
-  dishId: number
-  name: string
-  difficulty: string
-  cookingTime: number
-  quantity: number
-}
+import { dishImage } from '../../utils/dish'
+import { dishSummary } from '../../utils/order'
+import { roleLabelForUser } from '../../utils/role'
 
 const userStore = useUserStore()
+const cart = useCartStore()
+const meal = useMealStore()
 
-const step = ref(1)
 const roleMode = ref('')
-const dishes = ref<DishItem[]>([])
-const loadingDishes = ref(false)
 const submitting = ref(false)
-const activeCategory = ref('全部')
 
-const selectedDishes = ref<SelectedDish[]>([])
+/** 保存已选的菜：另一半已经开始选菜时加进同一餐，否则新建订单 */
+async function saveItems() {
+  // 对方可能刚刚加了菜或提交了订单，先取最新的
+  await meal.refresh()
+  const items = cart.items.map(({ dish, quantity, notes }) => ({
+    dish_id: dish.dishId,
+    quantity,
+    notes: notes.trim(),
+  }))
+  if (!meal.draft) return createOrder({ role_mode: roleMode.value, items })
 
-const currentModeInfo = computed(() => ROLE_MODES.find(m => m.value === roleMode.value) ?? { title: '', desc: '' })
-
-function getSelectedQuantity(dishId: number): number {
-  return selectedDishes.value.find(d => d.dishId === dishId)?.quantity ?? 0
+  const existing = meal.draft.items.map((i) => ({ dish_id: i.dishId, quantity: i.quantity, notes: i.notes }))
+  // 同一道菜由服务端合并数量
+  return updateOrderItems(meal.draft.orderId, [...existing, ...items])
 }
 
-function addDish(dish: DishItem) {
-  selectedDishes.value.push({
-    dishId: dish.dishId,
-    name: dish.name,
-    difficulty: dish.difficulty,
-    cookingTime: dish.cookingTime,
-    quantity: 1,
-  })
-}
-
-function increaseDish(dishId: number) {
-  const existing = selectedDishes.value.find(d => d.dishId === dishId)
-  if (existing) existing.quantity++
-}
-
-function decreaseDish(dishId: number) {
-  const idx = selectedDishes.value.findIndex(d => d.dishId === dishId)
-  if (idx >= 0) {
-    if (selectedDishes.value[idx].quantity > 1) {
-      selectedDishes.value[idx].quantity--
-    } else {
-      selectedDishes.value.splice(idx, 1)
-    }
-  }
-}
-
-async function fetchDishes() {
-  const category = activeCategory.value
-  loadingDishes.value = true
-  try {
-    const res = await getDishes(category)
-    // 快速切换分类时，丢弃先发后到的旧响应
-    if (category !== activeCategory.value) return
-    if (res.success && res.data) {
-      dishes.value = res.data
-    }
-  } catch {
-    uni.showToast({ title: '加载菜品失败', icon: 'none' })
-  } finally {
-    loadingDishes.value = false
-  }
-}
-
-function switchCategory(cat: string) {
-  activeCategory.value = cat
-  fetchDishes()
-}
-
-function goToStep2() {
-  if (!roleMode.value) return
-  step.value = 2
-  fetchDishes()
-}
-
-function goToStep3() {
-  if (selectedDishes.value.length === 0) return
-  step.value = 3
-}
-
-async function submitOrder() {
-  if (submitting.value || selectedDishes.value.length === 0) return
+async function placeOrder(submit: boolean) {
+  if (submitting.value) return
   submitting.value = true
-
   try {
-    const res = await createOrder({
-      role_mode: roleMode.value,
-      items: selectedDishes.value.map(d => ({ dish_id: d.dishId, quantity: d.quantity })),
-    })
-
-    if (res.success && res.data) {
-      uni.redirectTo({ url: `/pages/order/detail?id=${res.data.orderId}` })
-    } else if (res.data?.orderId) {
+    const saved = await saveItems()
+    if (!saved.success || !saved.data) {
       // 已有进行中的订单时，服务端会返回它的 ID
-      offerExistingOrder(res.data.orderId)
-    } else {
-      uni.showToast({ title: res.message || '创建订单失败', icon: 'none' })
+      if (saved.data?.orderId) offerExistingOrder(saved.data.orderId)
+      else uni.showToast({ title: saved.message || '下单失败', icon: 'none' })
+      return
     }
+    const { orderId } = saved.data
+    if (submit) {
+      // 提交失败时菜已经保存，到订单页可以再次提交
+      const submitted = await submitOrder(orderId).catch(() => null)
+      if (!submitted?.success) uni.showToast({ title: submitted?.message || '提交失败，请重试', icon: 'none' })
+    }
+    cart.clear()
+    uni.redirectTo({ url: `/pages/order/detail?id=${orderId}` })
   } catch {
-    uni.showToast({ title: '操作失败', icon: 'none' })
+    uni.showToast({ title: '网络错误，请重试', icon: 'none' })
   } finally {
     submitting.value = false
   }
@@ -249,6 +164,10 @@ function offerExistingOrder(orderId: number) {
       if (res.confirm) uni.redirectTo({ url: `/pages/order/detail?id=${orderId}` })
     },
   })
+}
+
+function goMenu() {
+  uni.switchTab({ url: '/pages/index/index' })
 }
 
 /** 有另一半时默认「我点TA做」 */
@@ -270,44 +189,32 @@ onLoad(() => {
   // 另一半还没加入时，默认自己做自己吃
   applyDefaultMode()
 })
+
+onShow(() => {
+  meal.refresh().catch(() => {})
+})
 </script>
 
 <style scoped>
-.page-hint {
-  margin: 8rpx 0 36rpx;
+.empty {
+  padding: 120rpx 80rpx 0;
 }
 
-.pick-title {
-  margin-bottom: 24rpx;
-}
-
-.dish-item {
-  border-bottom: 1px solid var(--line);
-}
-
-.add-dish-btn {
-  flex-shrink: 0;
-  padding: 14rpx 32rpx;
-  font-size: 27rpx;
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 32rpx;
-}
-
-.review {
-  padding: 8rpx 32rpx;
+.modes {
+  margin-top: 20rpx;
 }
 
 .review-item {
   display: flex;
-  align-items: center;
-  gap: 24rpx;
-  padding: 26rpx 0;
-  border-bottom: 1px solid var(--line);
+  gap: 20rpx;
+  padding: 18rpx 0;
 }
 
-.review-item:last-child {
-  border-bottom: none;
+.review-thumb {
+  flex-shrink: 0;
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 20rpx;
 }
 
 .review-info {
@@ -315,11 +222,33 @@ onLoad(() => {
   min-width: 0;
 }
 
+.review-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  height: 60rpx;
+}
+
 .review-name {
-  display: block;
-  font-family: var(--serif);
-  font-size: 32rpx;
-  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 30rpx;
+  font-weight: 700;
   color: var(--ink);
+}
+
+.review-notes {
+  box-sizing: border-box;
+  height: 56rpx;
+  padding: 0 18rpx;
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: var(--ink);
+  background-color: var(--fill);
+  border-radius: 14rpx;
 }
 </style>
