@@ -64,16 +64,3 @@ export function claimSummary(tasks: Task[], userId: number, partnerName: string)
     free > 0 ? `${free} 项没人认领` : '',
   ].filter(Boolean).join(' · ')
 }
-
-const STATUS_ICONS: Record<string, string> = {
-  draft: 'plate',
-  pending_confirm: 'letter',
-  waiting_shopping: 'bag',
-  cooking: 'cooking',
-  completed: 'party',
-  cancelled: 'waiting',
-}
-
-export function statusIcon(status: string): string {
-  return `/static/icon/${STATUS_ICONS[status] ?? 'plate'}.png`
-}

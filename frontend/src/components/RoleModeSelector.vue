@@ -7,11 +7,6 @@
       :class="{ active: modelValue === mode.value }"
       @tap="$emit('update:modelValue', mode.value)"
     >
-      <image
-        class="mode-icon"
-        :src="mode.icon"
-        mode="aspectFit"
-      />
       <text class="mode-title">{{ mode.title }}</text>
       <text class="mode-desc">{{ mode.desc }}</text>
     </view>
@@ -38,10 +33,9 @@ defineEmits<{
 }
 
 .mode-card {
-  position: relative;
   box-sizing: border-box;
   width: calc(50% - 9rpx);
-  padding: 24rpx 104rpx 24rpx 22rpx;
+  padding: 24rpx;
   background-color: var(--fill);
   border: 2px solid transparent;
   border-radius: 24rpx;
@@ -50,15 +44,6 @@ defineEmits<{
 .mode-card.active {
   background-color: var(--accent-soft);
   border-color: var(--highlight);
-}
-
-.mode-icon {
-  position: absolute;
-  top: 50%;
-  right: 16rpx;
-  width: 84rpx;
-  height: 84rpx;
-  margin-top: -42rpx;
 }
 
 .mode-title {

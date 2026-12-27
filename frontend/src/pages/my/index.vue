@@ -28,11 +28,6 @@
         <text class="couple-count">一起吃过 {{ historyOrders.length }} 顿饭</text>
         <text class="ui-hint">{{ historyOrders.length ? '下一顿想吃什么？' : '第一顿从今天开始吧' }}</text>
       </view>
-      <image
-        class="couple-icon"
-        src="/static/icon/hearts.png"
-        mode="aspectFit"
-      />
     </view>
 
     <view class="ui-card shortcuts">
@@ -42,7 +37,7 @@
       >
         <image
           class="shortcut-icon"
-          src="/static/icon/house.png"
+          src="/static/icon/users.png"
           mode="aspectFit"
         />
         <text>情侣空间</text>
@@ -53,7 +48,7 @@
       >
         <image
           class="shortcut-icon"
-          src="/static/icon/dice.png"
+          src="/static/icon/shuffle.png"
           mode="aspectFit"
         />
         <text>随机推荐</text>
@@ -64,7 +59,7 @@
       >
         <image
           class="shortcut-icon"
-          src="/static/icon/cooking.png"
+          src="/static/icon/plus.png"
           mode="aspectFit"
         />
         <text>添加菜品</text>
@@ -98,6 +93,12 @@
     >
       退出登录
     </text>
+    <text
+      class="credits"
+      @tap="showCredits"
+    >
+      图片来源
+    </text>
   </view>
 </template>
 
@@ -112,6 +113,7 @@ import OrderCard from '../../components/OrderCard.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { useCartStore } from '../../stores/cart'
 import { useMealStore } from '../../stores/meal'
+import { PHOTO_CREDITS } from '../../utils/dish'
 import { statusBarHeight } from '../../utils/layout'
 
 const userStore = useUserStore()
@@ -152,6 +154,10 @@ function goProfile() {
 
 function goCouplePage() {
   uni.navigateTo({ url: '/pages/couple/index' })
+}
+
+function showCredits() {
+  uni.showModal({ title: '图片来源', content: PHOTO_CREDITS, showCancel: false })
 }
 
 function goAddDish() {
@@ -235,12 +241,6 @@ function handleLogout() {
   color: var(--ink);
 }
 
-.couple-icon {
-  flex-shrink: 0;
-  width: 96rpx;
-  height: 96rpx;
-}
-
 .shortcuts {
   display: flex;
 }
@@ -256,8 +256,8 @@ function handleLogout() {
 }
 
 .shortcut-icon {
-  width: 88rpx;
-  height: 88rpx;
+  width: 52rpx;
+  height: 52rpx;
 }
 
 .history {
@@ -270,8 +270,16 @@ function handleLogout() {
 
 .logout {
   display: block;
-  padding: 40rpx 0 24rpx;
+  padding: 40rpx 0 16rpx;
   font-size: 27rpx;
+  text-align: center;
+  color: var(--ink-3);
+}
+
+.credits {
+  display: block;
+  padding: 12rpx 0;
+  font-size: 23rpx;
   text-align: center;
   color: var(--ink-3);
 }

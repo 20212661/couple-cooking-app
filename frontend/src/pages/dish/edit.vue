@@ -21,10 +21,10 @@
         <template v-else>
           <image
             class="photo-icon"
-            src="/static/icon/cooking.png"
+            src="/static/icon/camera.png"
             mode="aspectFit"
           />
-          <text class="photo-hint">{{ uploading ? '上传中...' : '+ 添加照片（选填）' }}</text>
+          <text class="photo-hint">{{ uploading ? '上传中...' : '添加照片（选填）' }}</text>
         </template>
         <view
           v-if="form.imageUrl"
@@ -340,8 +340,8 @@ async function handleSave() {
 }
 
 .photo-icon {
-  width: 120rpx;
-  height: 120rpx;
+  width: 72rpx;
+  height: 72rpx;
 }
 
 .photo-hint {

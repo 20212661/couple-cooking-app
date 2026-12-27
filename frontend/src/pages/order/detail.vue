@@ -23,15 +23,8 @@
     <template v-else-if="order">
       <!-- 现在到哪一步 -->
       <view class="hero">
-        <view class="hero-text">
-          <text class="ui-h1">{{ orderHeadline(order, currentUserId) }}</text>
-          <text class="hero-role">{{ roleLabelForUser(order, currentUserId) }}</text>
-        </view>
-        <image
-          class="hero-icon"
-          :src="statusIcon(order.status)"
-          mode="aspectFit"
-        />
+        <text class="ui-h1">{{ orderHeadline(order, currentUserId) }}</text>
+        <text class="hero-role">{{ roleLabelForUser(order, currentUserId) }}</text>
       </view>
       <view
         v-if="order.status !== 'cancelled'"
@@ -257,7 +250,7 @@ import type { OrderDetail } from '../../api/order'
 import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
 import { dishImage } from '../../utils/dish'
-import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress, statusIcon } from '../../utils/order'
+import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
 import { partnerRequestTitle, roleLabelForUser, roleModeForUser, roleModeTitle } from '../../utils/role'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
@@ -376,14 +369,14 @@ const tasks = computed(() => {
   const shopping = {
     title: '买菜清单',
     page: 'shopping',
-    icon: '/static/icon/bag.png',
+    icon: '/static/icon/basket.png',
     claims: claims(current.shoppingItems),
     ...shoppingProgress(current),
   }
   const cooking = {
     title: '做饭步骤',
     page: 'cooking',
-    icon: '/static/icon/cooking.png',
+    icon: '/static/icon/pot.png',
     claims: claims(current.cookingSteps),
     ...cookingProgress(current),
   }
@@ -487,15 +480,7 @@ function openTask(page: string) {
 
 <style scoped>
 .hero {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
   padding: 4rpx 8rpx 28rpx;
-}
-
-.hero-text {
-  flex: 1;
-  min-width: 0;
 }
 
 .hero-role {
@@ -507,12 +492,6 @@ function openTask(page: string) {
   color: var(--accent);
   background-color: var(--surface);
   border-radius: 24rpx;
-}
-
-.hero-icon {
-  flex-shrink: 0;
-  width: 148rpx;
-  height: 148rpx;
 }
 
 .switch-request {
@@ -559,8 +538,8 @@ function openTask(page: string) {
 }
 
 .task-icon {
-  width: 60rpx;
-  height: 60rpx;
+  width: 44rpx;
+  height: 44rpx;
 }
 
 .task-claims {

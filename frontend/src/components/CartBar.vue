@@ -8,7 +8,7 @@
       <view class="cart-icon">
         <image
           class="cart-image"
-          src="/static/icon/pot.png"
+          src="/static/icon/bag.png"
           mode="aspectFit"
         />
         <view
@@ -167,9 +167,9 @@ function handleButton() {
 .cart-icon {
   position: relative;
   flex-shrink: 0;
-  width: 104rpx;
-  height: 104rpx;
-  margin: -24rpx 8rpx 0 20rpx;
+  width: 56rpx;
+  height: 56rpx;
+  margin: 0 16rpx 0 36rpx;
 }
 
 .cart-image {
@@ -179,8 +179,8 @@ function handleButton() {
 
 .cart-badge {
   position: absolute;
-  top: 0;
-  right: -8rpx;
+  top: -12rpx;
+  right: -18rpx;
   box-sizing: border-box;
   min-width: 36rpx;
   height: 36rpx;

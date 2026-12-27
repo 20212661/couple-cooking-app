@@ -35,7 +35,7 @@ page {
   --ink-2: #595959;
   --ink-3: #737373;
   /* 明黄：按钮、进度条，上面的文字用 --on-primary */
-  --primary: linear-gradient(90deg, #ffdf4f, #ffca1a);
+  --primary: #ffd426;
   --on-primary: #222222;
   /* 橙色：当前进度、选中状态和「我」；文字用较深的 --accent，线条和色块用 --highlight */
   --accent: #c94208;
@@ -187,7 +187,7 @@ page {
   box-sizing: border-box;
   width: 100%;
   padding: 36rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
-  background-color: var(--bg);
+  background-color: var(--surface);
   border-radius: 36rpx 36rpx 0 0;
 }
 

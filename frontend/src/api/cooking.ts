@@ -14,7 +14,6 @@ export interface DishStepsGroup {
   dishId: number
   dishName: string
   imageUrl: string
-  category: string
   steps: CookingStepData[]
 }
 

@@ -115,7 +115,8 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`
 - 界面参考外卖点餐（左分类、右菜品、底部购物车）。设计变量和共用的 `ui-*` 类都在 `frontend/src/App.vue`，页面里不要写死颜色；明黄（`--primary`，配深色文字）用于按钮和进度条，橙色（文字 `--accent`，线条和色块 `--highlight`）用于当前进度、选中状态和「我」，蓝色表示另一半，绿色表示已完成
 - 已选未下单的菜存在 `stores/cart.ts`（仅本机），正在进行的这一餐存在 `stores/meal.ts`；对方已有草稿时，下单会合并进同一餐
-- 菜品图统一用 `utils/dish.ts` 的 `dishImage`：优先用上传的照片，没有时用 `static/dish/` 的默认配图；图标素材来源见 `frontend/THIRD_PARTY.md`
+- 菜品图统一用 `utils/dish.ts` 的 `dishImage`：优先用上传的照片，其次是 `static/dish/` 里默认菜品的真实照片，都没有时用占位图；照片和图标的来源、许可见 `frontend/THIRD_PARTY.md`，换照片时要同步改 `PHOTO_CREDITS`
+- 图标统一用 Phosphor 的单色线条图标，不用 emoji、3D 图标和拼贴插画；能用文字说清楚的地方不加图标
 - 组件样式的状态类要写成 `.status-step.current .step-line` 这种带组件根类的形式，只写 `.current` 会被外层页面的同名类影响
-- 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 未选中的图标由 `scripts/gen-tabbar-icons.js` 生成，改颜色时要和 `pages.json` 一起改
+- 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 图标是 81x81 的 PNG，改颜色时要和 `pages.json` 一起改
 - 买菜清单和做饭步骤用 `assignee_user_id` 记录认领的人（NULL 为没人认领），只能取消自己的认领；认领只表示分工，不限制另一半勾选。前端统一用 `ClaimTag.vue` 显示

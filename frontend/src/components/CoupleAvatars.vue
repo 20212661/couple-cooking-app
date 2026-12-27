@@ -43,10 +43,10 @@ const userStore = useUserStore()
 
 .heart {
   position: absolute;
-  bottom: -8rpx;
+  bottom: -6rpx;
   left: 50%;
-  width: 40rpx;
-  height: 40rpx;
-  margin-left: -20rpx;
+  width: 30rpx;
+  height: 30rpx;
+  margin-left: -19rpx;
 }
 </style>

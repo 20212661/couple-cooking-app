@@ -25,7 +25,7 @@
         <view class="progress-header">
           <image
             class="progress-icon"
-            src="/static/icon/bag.png"
+            src="/static/icon/basket.png"
             mode="aspectFit"
           />
           <text class="ui-h2">{{ allDone ? '全部买齐啦！' : '买菜进度' }}</text>
@@ -245,8 +245,8 @@ async function handleAdd() {
 }
 
 .progress-icon {
-  width: 68rpx;
-  height: 68rpx;
+  width: 48rpx;
+  height: 48rpx;
 }
 
 .progress-count {

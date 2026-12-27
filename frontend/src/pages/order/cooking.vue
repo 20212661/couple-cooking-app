@@ -25,7 +25,7 @@
         <view class="progress-header">
           <image
             class="progress-icon"
-            src="/static/icon/cooking.png"
+            src="/static/icon/pot.png"
             mode="aspectFit"
           />
           <text class="ui-h2">{{ doneText || '烹饪进度' }}</text>
@@ -45,7 +45,7 @@
         <view class="dish-header">
           <image
             class="dish-thumb"
-            :src="dishImage({ name: dish.dishName, imageUrl: dish.imageUrl, category: dish.category })"
+            :src="dishImage({ name: dish.dishName, imageUrl: dish.imageUrl })"
             mode="aspectFill"
           />
           <text class="ui-h2 dish-title">{{ dish.dishName }}</text>
@@ -276,8 +276,8 @@ async function handleComplete() {
 }
 
 .progress-icon {
-  width: 68rpx;
-  height: 68rpx;
+  width: 48rpx;
+  height: 48rpx;
 }
 
 .progress-count {

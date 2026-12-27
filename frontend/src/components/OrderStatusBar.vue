@@ -1,8 +1,5 @@
 <template>
-  <view
-    class="order-status-bar"
-    :class="{ compact }"
-  >
+  <view class="order-status-bar">
     <view
       v-for="(step, index) in STEPS"
       :key="step.status"
@@ -10,14 +7,7 @@
       :class="{ done: index < currentIndex, current: index === currentIndex }"
     >
       <view class="step-line" />
-      <view class="step-dot">
-        <image
-          v-if="!compact"
-          class="step-icon"
-          :src="statusIcon(step.status)"
-          mode="aspectFit"
-        />
-      </view>
+      <view class="step-dot" />
       <text class="step-label">{{ step.label }}</text>
     </view>
   </view>
@@ -25,7 +15,6 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { statusIcon } from '../utils/order'
 
 const STEPS = [
   { status: 'draft', label: '选菜' },
@@ -37,8 +26,6 @@ const STEPS = [
 
 const props = defineProps<{
   status: string
-  /** 只显示小圆点，用在卡片里 */
-  compact?: boolean
 }>()
 
 const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status === props.status)))
@@ -60,10 +47,10 @@ const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status 
 /* 连到上一步的线 */
 .step-line {
   position: absolute;
-  top: 38rpx;
+  top: 10rpx;
   right: 50%;
   width: 100%;
-  height: 6rpx;
+  height: 4rpx;
   background-color: var(--line);
 }
 
@@ -76,70 +63,32 @@ const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status 
   /* 盖住下一步画过来的连线 */
   z-index: 1;
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 80rpx;
-  height: 80rpx;
-  background-color: var(--fill);
+  width: 24rpx;
+  height: 24rpx;
+  background-color: var(--line);
   border: 4rpx solid var(--surface);
   border-radius: 50%;
 }
 
-.step-icon {
-  width: 48rpx;
-  height: 48rpx;
-  filter: grayscale(1);
-  opacity: 0.45;
-}
-
 .step-label {
-  margin-top: 6rpx;
+  margin-top: 8rpx;
   font-size: 23rpx;
   color: var(--ink-3);
 }
 
 .status-step.done .step-line,
-.status-step.current .step-line {
+.status-step.current .step-line,
+.status-step.done .step-dot {
   background-color: var(--highlight);
 }
 
-.status-step.done .step-dot {
-  background-color: var(--accent-soft);
-}
-
 .status-step.current .step-dot {
-  background-color: var(--accent-soft);
-  border-color: var(--highlight);
-}
-
-.status-step.done .step-icon,
-.status-step.current .step-icon {
-  filter: none;
-  opacity: 1;
+  background-color: var(--surface);
+  border: 7rpx solid var(--highlight);
 }
 
 .status-step.current .step-label {
   font-weight: 700;
   color: var(--accent);
-}
-
-.compact .step-line {
-  top: 9rpx;
-}
-
-.compact .step-dot {
-  width: 24rpx;
-  height: 24rpx;
-  background-color: var(--line);
-}
-
-.compact .status-step.done .step-dot,
-.compact .status-step.current .step-dot {
-  background-color: var(--highlight);
-}
-
-.compact .status-step.current .step-dot {
-  border-color: var(--accent-soft);
 }
 </style>

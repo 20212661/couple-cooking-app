@@ -4,11 +4,6 @@
     @tap="emit('select', order.orderId)"
   >
     <view class="meal-main">
-      <image
-        class="meal-icon"
-        :src="statusIcon(order.status)"
-        mode="aspectFit"
-      />
       <view class="meal-info">
         <text class="meal-headline">{{ headline }}</text>
         <text class="meal-dishes">{{ dishSummary(order.items) }}</text>
@@ -18,10 +13,7 @@
       </view>
     </view>
     <view class="meal-progress">
-      <OrderStatusBar
-        :status="order.status"
-        compact
-      />
+      <OrderStatusBar :status="order.status" />
     </view>
   </view>
 </template>
@@ -30,7 +22,7 @@
 import { computed } from 'vue'
 import type { OrderDetail } from '../api/order'
 import OrderStatusBar from './OrderStatusBar.vue'
-import { cookingProgress, dishSummary, orderHeadline, shoppingProgress, statusIcon } from '../utils/order'
+import { cookingProgress, dishSummary, orderHeadline, shoppingProgress } from '../utils/order'
 import { roleLabelForUser } from '../utils/role'
 
 const props = defineProps<{
@@ -65,12 +57,6 @@ const task = computed(() => {
   display: flex;
   align-items: center;
   gap: 18rpx;
-}
-
-.meal-icon {
-  flex-shrink: 0;
-  width: 84rpx;
-  height: 84rpx;
 }
 
 .meal-info {

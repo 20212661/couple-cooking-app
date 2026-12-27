@@ -13,7 +13,7 @@
       >
         <image
           class="empty-icon"
-          src="/static/icon/pot.png"
+          src="/static/icon/empty.png"
           mode="aspectFit"
         />
         <text class="ui-hint">{{ emptyCurrentText }}</text>
@@ -123,8 +123,8 @@ onPullDownRefresh(async () => {
 }
 
 .empty-icon {
-  width: 140rpx;
-  height: 140rpx;
+  width: 112rpx;
+  height: 112rpx;
 }
 
 .empty {

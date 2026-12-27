@@ -2,7 +2,7 @@
   <view class="empty-state">
     <image
       class="empty-icon"
-      src="/static/icon/plate.png"
+      src="/static/icon/empty.png"
       mode="aspectFit"
     />
     <text>{{ text }}</text>
@@ -29,7 +29,7 @@ defineProps<{
 }
 
 .empty-icon {
-  width: 140rpx;
-  height: 140rpx;
+  width: 112rpx;
+  height: 112rpx;
 }
 </style>
