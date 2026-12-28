@@ -2,7 +2,7 @@
 
 ## 项目概述
 
-情侣专属做饭协作小程序。两位伴侣在同一个空间中，一人点餐、一人做饭（或一起做）。核心流程：选菜 → 下单 → 确认 → 买食材 → 做饭 → 完成。支持本餐角色模式切换（我点TA做、TA点我做、一起做、自己做自己吃）。
+情侣专属做饭协作小程序。两位伴侣在同一个空间中，一人点餐、一人做饭（或一起做）。核心流程：选菜 → 下单 → 确认 → 买食材 → 做饭 → 完成。下单时只问「这顿谁下厨」：TA来做、我来做、一起做，另有不常用的「只有我自己吃」。
 
 ## 技术栈
 
@@ -104,7 +104,8 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 
 - 后端控制器用 `throw new HttpError(status, message)` 返回业务错误，由全局 `errorHandler` 统一格式化；成功用 `sendData`
 - 微信 `wx.request` 不支持 PATCH：更新类接口需要同时注册 PUT，前端统一用 PUT
-- `orders.role_mode` 以订单创建者的视角存储，前端展示必须经过 `utils/role.ts` 换算成当前用户视角
+- `orders.role_mode` 以订单创建者的视角存储，前端展示必须经过 `utils/role.ts` 换算成当前用户视角，分工的文案也都集中在这里，选择用 `CookPicker.vue`
+- 只有交给另一半做时才需要接单（`pending_confirm`）；提交的人自己做或一起做，提交后直接进入 `waiting_shopping`。等接单时换人做，对方同意就不用再接单
 - 服务端时间是 UTC 的 `YYYY-MM-DD HH:MM:SS`，iOS 无法直接解析，前端统一用 `utils/time.ts`
 - 组件自定义事件不要命名为 `tap`，小程序中会与原生 tap 重复触发
 - 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`；照片在 `backend/assets/dishes/`，由 `/photos` 提供。增加默认菜品后，要在 `migrate.ts` 的 `DATA_MIGRATIONS` 末尾再加一条补齐任务，已有的空间才会有

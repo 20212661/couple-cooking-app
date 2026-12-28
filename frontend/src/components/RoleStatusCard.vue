@@ -47,8 +47,8 @@ const people = computed(() => {
   if (dinerUserId === null || cookUserId === null) {
     return [describe(props.currentUserId, '一起做'), describe(props.partnerUserId, '一起做')]
   }
-  if (dinerUserId === cookUserId) return [describe(dinerUserId, '点菜和做饭')]
-  return [describe(dinerUserId, '点菜'), describe(cookUserId, '买菜和做饭')]
+  if (dinerUserId === cookUserId) return [describe(dinerUserId, '自己做自己吃')]
+  return [describe(cookUserId, '买菜和做饭'), describe(dinerUserId, '负责吃')]
 })
 </script>
 

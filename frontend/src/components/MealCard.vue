@@ -30,7 +30,10 @@
         <MealPhotos :images="order.items.map((item) => dishImage(item.dish))" />
       </view>
       <view class="meal-progress">
-        <OrderStatusBar :status="order.status" />
+        <OrderStatusBar
+          :status="order.status"
+          :needs-accept="needsAccept(order)"
+        />
       </view>
     </template>
   </view>
@@ -43,7 +46,7 @@ import IconBubble from './IconBubble.vue'
 import MealPhotos from './MealPhotos.vue'
 import OrderStatusBar from './OrderStatusBar.vue'
 import { dishImage } from '../utils/dish'
-import { cookingProgress, dishSummary, orderHeadline, shoppingProgress } from '../utils/order'
+import { cookingProgress, dishSummary, needsAccept, orderHeadline, shoppingProgress } from '../utils/order'
 import { roleLabelForUser } from '../utils/role'
 
 const props = defineProps<{

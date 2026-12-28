@@ -38,7 +38,10 @@
         v-if="!['completed', 'cancelled'].includes(order.status)"
         class="ui-card"
       >
-        <OrderStatusBar :status="order.status" />
+        <OrderStatusBar
+          :status="order.status"
+          :needs-accept="needsAccept(order)"
+        />
       </view>
 
       <!-- 吃完了：照片和两个人的记录 -->
@@ -52,21 +55,21 @@
         />
       </template>
 
-      <!-- 对方请求切换角色 -->
+      <!-- 对方想换个人做 -->
       <view
         v-if="showIncomingSwitchRequest"
         class="switch-request"
       >
-        <text class="switch-title">角色切换请求</text>
+        <text class="switch-title">TA想换个人做</text>
         <text class="switch-desc">
-          对方想将模式切换为「{{ partnerRequestTitle(pendingRequest?.requestedRoleMode ?? '') }}」
+          {{ describePartnerRequest(pendingRequest?.requestedRoleMode ?? '') }}
         </text>
         <view class="switch-actions">
           <view
             class="ui-btn grow"
             @tap="handleRejectSwitch"
           >
-            <text>拒绝</text>
+            <text>先不换</text>
           </view>
           <view
             class="ui-btn primary grow"
@@ -77,14 +80,14 @@
         </view>
       </view>
 
-      <!-- 我发起的切换请求 -->
+      <!-- 我想换个人做 -->
       <view
         v-if="showOutgoingSwitchRequest"
         class="switch-request"
       >
-        <text class="switch-title">等待确认</text>
+        <text class="switch-title">等TA同意</text>
         <text class="switch-desc">
-          已请求切换为「{{ roleModeTitle(pendingRequest?.requestedRoleMode ?? '') }}」，等待对方确认中...
+          你想改成「{{ cookChoice(pendingRequest?.requestedRoleMode ?? '')?.title }}」，TA同意后生效
         </text>
       </view>
 
@@ -186,21 +189,21 @@
           class="ui-btn grow"
           @tap="openSwitchModal"
         >
-          <text>切换角色</text>
+          <text>换个人做</text>
         </view>
         <view
           v-if="canSubmit"
           class="ui-btn primary grow"
           @tap="handleSubmit"
         >
-          <text>提交订单</text>
+          <text>{{ cookChoice(myRoleMode)?.action }}</text>
         </view>
         <view
           v-if="canConfirm"
           class="ui-btn primary grow"
           @tap="handleConfirm"
         >
-          <text>确认接单</text>
+          <text>接单</text>
         </view>
         <view
           v-if="canStartCooking"
@@ -219,7 +222,7 @@
       </view>
     </template>
 
-    <!-- 切换角色 -->
+    <!-- 换个人做 -->
     <view
       v-if="showSwitchModal"
       class="ui-mask"
@@ -230,7 +233,7 @@
         @tap.stop
       >
         <view class="ui-sheet-header">
-          <text class="ui-h2">切换本餐角色</text>
+          <text class="ui-h2">这顿换谁下厨</text>
           <text
             class="ui-sheet-action"
             @tap="showSwitchModal = false"
@@ -238,13 +241,18 @@
             关闭
           </text>
         </view>
-        <RoleModeSelector v-model="selectedMode" />
+        <view class="picker">
+          <CookPicker
+            v-model="selectedMode"
+            :current="myRoleMode"
+          />
+        </view>
         <view
           class="ui-btn primary modal-btn"
           :class="{ disabled: selectedMode === myRoleMode }"
           @tap="handleRequestSwitch"
         >
-          <text>{{ acting ? '请求中...' : '发起切换' }}</text>
+          <text>{{ acting ? '发送中...' : '问问TA' }}</text>
         </view>
       </view>
     </view>
@@ -270,16 +278,23 @@ import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
 import { mealImages } from '../../utils/diary'
 import { dishImage } from '../../utils/dish'
-import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
+import {
+  canUserCook,
+  claimSummary,
+  cookingProgress,
+  needsAccept,
+  orderHeadline,
+  shoppingProgress,
+} from '../../utils/order'
 import { orderCall } from '../../utils/share'
-import { partnerRequestTitle, roleLabelForUser, roleModeForUser, roleModeTitle } from '../../utils/role'
+import { cookChoice, describePartnerRequest, roleLabelForUser, roleModeForUser } from '../../utils/role'
+import CookPicker from '../../components/CookPicker.vue'
 import IconBubble from '../../components/IconBubble.vue'
 import MealPhotos from '../../components/MealPhotos.vue'
 import MealReview from '../../components/MealReview.vue'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
 import RoleStatusCard from '../../components/RoleStatusCard.vue'
-import RoleModeSelector from '../../components/RoleModeSelector.vue'
 import ShareButton from '../../components/ShareButton.vue'
 
 const userStore = useUserStore()
@@ -468,13 +483,13 @@ async function runAction<T>(
 }
 
 const handleSubmit = () => runAction(() => submitOrder(orderId.value), '已提交', setOrder)
-const handleConfirm = () => runAction(() => confirmOrder(orderId.value), '已确认', setOrder)
+const handleConfirm = () => runAction(() => confirmOrder(orderId.value), '接单啦', setOrder)
 const handleStartCooking = () => runAction(() => startCooking(orderId.value), '开始做饭', setOrder)
 const handleComplete = () => runAction(() => completeOrder(orderId.value), '完成啦！', setOrder)
 const handleConfirmSwitch = () =>
-  runAction(() => confirmRoleSwitch(orderId.value), '已同意切换', (data) => setOrder(data.order))
+  runAction(() => confirmRoleSwitch(orderId.value), '换好啦', (data) => setOrder(data.order))
 const handleRejectSwitch = () =>
-  runAction(() => rejectRoleSwitch(orderId.value), '已拒绝', (data) => setOrder(data.order))
+  runAction(() => rejectRoleSwitch(orderId.value), '先不换', (data) => setOrder(data.order))
 
 function handleCancel() {
   uni.showModal({
@@ -497,7 +512,7 @@ function handleRequestSwitch() {
   if (selectedMode.value === myRoleMode.value) return
   runAction(
     () => requestRoleSwitch(orderId.value, { requested_role_mode: selectedMode.value }),
-    '已发送请求',
+    '已经问TA了',
     async () => {
       showSwitchModal.value = false
       await loadOrder()
@@ -630,6 +645,10 @@ function openTask(page: string) {
   font-size: 25rpx;
   text-align: center;
   color: var(--ink-3);
+}
+
+.picker {
+  margin-top: 12rpx;
 }
 
 .modal-btn {

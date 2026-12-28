@@ -1,7 +1,7 @@
 <template>
   <view class="order-status-bar">
     <view
-      v-for="(step, index) in STEPS"
+      v-for="(step, index) in steps"
       :key="step.status"
       class="status-step"
       :class="{ done: index < currentIndex, current: index === currentIndex }"
@@ -25,7 +25,7 @@ import { computed } from 'vue'
 
 const STEPS = [
   { status: 'draft', label: '选菜' },
-  { status: 'pending_confirm', label: '待确认' },
+  { status: 'pending_confirm', label: '接单' },
   { status: 'waiting_shopping', label: '买菜' },
   { status: 'cooking', label: '做饭' },
   { status: 'completed', label: '完成' },
@@ -33,9 +33,12 @@ const STEPS = [
 
 const props = defineProps<{
   status: string
+  /** 是否需要另一半接单，不需要时不显示这一步 */
+  needsAccept: boolean
 }>()
 
-const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status === props.status)))
+const steps = computed(() => STEPS.filter((s) => props.needsAccept || s.status !== 'pending_confirm'))
+const currentIndex = computed(() => Math.max(0, steps.value.findIndex((s) => s.status === props.status)))
 </script>
 
 <style scoped>
