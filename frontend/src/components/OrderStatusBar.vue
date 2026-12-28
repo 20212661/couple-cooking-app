@@ -6,7 +6,15 @@
       class="status-step"
       :class="{ done: index < currentIndex, current: index === currentIndex }"
     >
-      <view class="step-line" />
+      <view class="step-node">
+        <image
+          v-if="index === currentIndex"
+          class="step-heart"
+          src="/static/icon/heart-fill.png"
+          mode="aspectFit"
+        />
+        <text v-else-if="index < currentIndex">✓</text>
+      </view>
       <text class="step-label">{{ step.label }}</text>
     </view>
   </view>
@@ -33,40 +41,73 @@ const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status 
 <style scoped>
 .order-status-bar {
   display: flex;
-  gap: 10rpx;
 }
 
 .status-step {
+  position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  align-items: center;
 }
 
-.step-line {
-  height: 6rpx;
+/* 连到上一步的线 */
+.status-step::before {
+  position: absolute;
+  top: 17rpx;
+  right: 50%;
+  width: 100%;
+  height: 8rpx;
+  content: '';
   background-color: var(--line);
-  border-radius: 3rpx;
+}
+
+.status-step:first-child::before {
+  display: none;
+}
+
+.status-step.done::before,
+.status-step.current::before {
+  background-color: var(--primary);
+}
+
+.step-node {
+  position: relative;
+  /* 盖住从下一步连过来的线 */
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42rpx;
+  height: 42rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--on-primary);
+  background-color: var(--line);
+  border-radius: 50%;
+}
+
+.status-step.done .step-node {
+  background-color: var(--primary);
+}
+
+.status-step.current .step-node {
+  background-color: var(--love-soft);
+}
+
+.step-heart {
+  width: 28rpx;
+  height: 28rpx;
 }
 
 .step-label {
-  display: block;
-  margin-top: 14rpx;
+  margin-top: 10rpx;
   font-size: 22rpx;
   color: var(--ink-3);
 }
 
-.status-step.done .step-line {
-  background-color: var(--ink);
-}
-
-.status-step.current .step-line {
-  background-color: var(--primary);
-}
-
-.status-step.done .step-label {
-  color: var(--ink-2);
-}
-
 .status-step.current .step-label {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 </style>

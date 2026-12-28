@@ -8,7 +8,7 @@
       :src="dishImage(current.dish)"
       mode="aspectFill"
     />
-    <view class="today-shade" />
+    <text class="today-reason">{{ current.reason }}</text>
     <text
       v-if="suggestions.length > 1"
       class="today-next"
@@ -18,7 +18,6 @@
     </text>
     <view class="today-info">
       <view class="today-text">
-        <text class="today-reason">{{ current.reason }}</text>
         <text class="today-name">{{ current.dish.name }}</text>
         <text class="today-desc">{{ current.dish.description }}</text>
       </view>
@@ -61,29 +60,30 @@ watch(() => props.suggestions[0].dish.dishId, () => {
 
 <style scoped>
 .today {
-  /* 照片上的文字和按钮统一用浅色 */
-  --ink: #ffffff;
-  --control: rgba(255, 255, 255, 0.7);
-
   position: relative;
-  height: 600rpx;
-  overflow: hidden;
-  border-radius: var(--radius);
 }
 
 .today-photo {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 400rpx;
+  background-color: var(--fill);
+  border-radius: 32rpx;
 }
 
-.today-shade {
+/* 贴在照片左上角的小标签 */
+.today-reason {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 70%;
-  background: linear-gradient(180deg, rgba(20, 18, 14, 0) 0, rgba(20, 18, 14, 0.82) 100%);
+  top: 20rpx;
+  left: 20rpx;
+  padding: 0 20rpx;
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 46rpx;
+  color: #ffffff;
+  background-color: var(--love);
+  border: 3rpx solid #ffffff;
+  border-radius: 26rpx 26rpx 26rpx 6rpx;
 }
 
 .today-next {
@@ -92,20 +92,18 @@ watch(() => props.suggestions[0].dish.dishId, () => {
   right: 20rpx;
   padding: 0 22rpx;
   font-size: 23rpx;
+  font-weight: 600;
   line-height: 52rpx;
-  color: #ffffff;
-  background-color: rgba(20, 18, 14, 0.45);
+  color: var(--on-primary);
+  background-color: rgba(255, 255, 255, 0.92);
   border-radius: 26rpx;
 }
 
 .today-info {
-  position: absolute;
-  right: 28rpx;
-  bottom: 28rpx;
-  left: 28rpx;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 16rpx;
+  margin-top: 18rpx;
 }
 
 .today-text {
@@ -113,32 +111,24 @@ watch(() => props.suggestions[0].dish.dishId, () => {
   min-width: 0;
 }
 
-.today-reason {
-  display: inline-block;
-  padding: 0 14rpx;
-  font-size: 21rpx;
-  line-height: 38rpx;
-  color: var(--on-primary);
-  background-color: var(--primary);
-  border-radius: 6rpx;
-}
-
-.today-name {
-  display: block;
-  margin-top: 14rpx;
-  font-size: 46rpx;
-  font-weight: 600;
-  line-height: 1.25;
-  color: #ffffff;
-}
-
+.today-name,
 .today-desc {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-top: 6rpx;
+}
+
+.today-name {
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.today-desc {
+  margin-top: 2rpx;
   font-size: 23rpx;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--ink-3);
 }
 </style>

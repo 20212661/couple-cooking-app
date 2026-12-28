@@ -82,7 +82,7 @@ function choose(options: [text: string, assignee: Assignee | null][]) {
 
 .claim-tag.nobody {
   color: var(--ink-3);
-  border-color: var(--line);
+  border-color: var(--control);
 }
 
 .claim-tag.mine {
@@ -91,7 +91,7 @@ function choose(options: [text: string, assignee: Assignee | null][]) {
 }
 
 .claim-tag.partner {
-  color: #ffffff;
-  background-color: #191917;
+  color: var(--on-love);
+  background-color: var(--love-soft);
 }
 </style>

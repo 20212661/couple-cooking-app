@@ -40,8 +40,9 @@ const emit = defineEmits<{
   font-size: 26rpx;
   line-height: 72rpx;
   text-align: center;
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--on-primary);
   background-color: var(--fill);
-  border-radius: var(--radius);
+  border-radius: 36rpx;
 }
 </style>

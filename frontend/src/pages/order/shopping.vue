@@ -21,8 +21,12 @@
     </view>
 
     <template v-else>
-      <view class="progress">
+      <view class="ui-card">
         <view class="progress-header">
+          <IconBubble
+            name="cart"
+            tint="blue"
+          />
           <text class="ui-h1">{{ allDone ? '全部买齐啦！' : '买菜清单' }}</text>
           <text class="progress-count">{{ checkedCount }}/{{ items.length }}</text>
         </view>
@@ -95,6 +99,7 @@ import {
 import type { Assignee, ShoppingItemData } from '../../api/shopping'
 import AssignRest from '../../components/AssignRest.vue'
 import ShoppingItem from '../../components/ShoppingItem.vue'
+import IconBubble from '../../components/IconBubble.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
 import { useUserStore } from '../../stores/user'
@@ -260,15 +265,11 @@ async function handleAdd() {
 </script>
 
 <style scoped>
-.progress {
-  padding: 24rpx 0 44rpx;
-}
-
 .progress-header {
   display: flex;
-  align-items: baseline;
-  gap: 24rpx;
-  margin-bottom: 28rpx;
+  align-items: center;
+  gap: 18rpx;
+  margin-bottom: 24rpx;
 }
 
 .progress-header .ui-h1 {
@@ -276,18 +277,18 @@ async function handleAdd() {
 }
 
 .progress-count {
-  font-size: 52rpx;
-  font-weight: 200;
+  font-size: 38rpx;
+  font-weight: 700;
   line-height: 1;
   color: var(--ink);
 }
 
 .items-list {
-  padding: 8rpx 0;
+  padding: 8rpx 30rpx;
 }
 
-.item-row {
-  border-bottom: 1px solid var(--line);
+.item-row + .item-row {
+  border-top: 1px solid var(--line);
 }
 
 .add-input {

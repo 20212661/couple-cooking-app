@@ -65,15 +65,20 @@ const emit = defineEmits<{
 
 .step-number {
   flex-shrink: 0;
-  width: 44rpx;
-  font-size: 40rpx;
-  font-weight: 300;
+  width: 48rpx;
+  height: 48rpx;
+  font-size: 26rpx;
+  font-weight: 700;
   line-height: 48rpx;
-  color: var(--control);
+  text-align: center;
+  color: var(--ink-3);
+  background-color: var(--fill);
+  border-radius: 50%;
 }
 
 .cooking-step.next .step-number {
-  color: var(--ink);
+  color: var(--on-primary);
+  background-color: var(--primary);
 }
 
 .step-content {
@@ -87,9 +92,9 @@ const emit = defineEmits<{
   margin-bottom: 8rpx;
   font-size: 20rpx;
   line-height: 34rpx;
-  color: var(--on-primary);
-  background-color: var(--primary);
-  border-radius: 6rpx;
+  color: #ffffff;
+  background-color: var(--love);
+  border-radius: 17rpx;
 }
 
 .step-desc {
@@ -125,17 +130,18 @@ const emit = defineEmits<{
   height: 44rpx;
   margin-top: 2rpx;
   font-size: 24rpx;
-  color: var(--surface);
-  border: 1px solid var(--control);
+  font-weight: 700;
+  color: var(--on-primary);
+  border: 3rpx solid var(--control);
   border-radius: 50%;
 }
 
 .cooking-step.next .check-btn {
-  border-color: var(--ink);
+  border-color: var(--outline);
 }
 
 .cooking-step.checked .check-btn {
-  background-color: var(--ink);
-  border-color: var(--ink);
+  background-color: var(--primary);
+  border-color: var(--outline);
 }
 </style>

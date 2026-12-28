@@ -39,7 +39,7 @@
 | `greens.jpg` | HowToCook 贡献者 | [HowToCook](https://github.com/Anduin2017/HowToCook)「蒜蓉空心菜」 | Unlicense |
 | `login.jpg` | HowToCook 贡献者 | [HowToCook](https://github.com/Anduin2017/HowToCook)「湖南家常红烧肉」 | Unlicense |
 
-CC BY 2.0 要求署名，小程序里的署名在「我们 → 图片来源」，内容见 `src/utils/dish.ts` 的 `PHOTO_CREDITS`。
+CC BY 2.0 要求署名，小程序里的署名在「我的 → 图片来源」，内容见 `src/utils/dish.ts` 的 `PHOTO_CREDITS`。
 
 ## 图标
 

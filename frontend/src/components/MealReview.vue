@@ -222,18 +222,18 @@ async function save() {
 .rating {
   flex: 1;
   font-size: 27rpx;
-  line-height: 76rpx;
+  line-height: 72rpx;
   text-align: center;
   color: var(--ink-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border: 3rpx solid var(--line);
+  border-radius: 40rpx;
 }
 
 .rating.active {
   font-weight: 500;
   color: var(--on-primary);
   background-color: var(--primary);
-  border-color: var(--primary);
+  border-color: var(--outline);
 }
 
 .textarea {

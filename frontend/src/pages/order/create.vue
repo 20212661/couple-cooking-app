@@ -14,7 +14,7 @@
     </view>
 
     <template v-else>
-      <view class="ui-card first">
+      <view class="ui-card">
         <text class="ui-h2">这餐谁来做</text>
         <!-- 这一餐已经有人开始选菜，分工沿用原来的 -->
         <text
@@ -200,11 +200,6 @@ onShow(() => {
   padding: 120rpx 80rpx 0;
 }
 
-.first {
-  padding-top: 24rpx;
-  border-top: none;
-}
-
 .modes {
   margin-top: 20rpx;
 }
@@ -242,7 +237,7 @@ onShow(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 

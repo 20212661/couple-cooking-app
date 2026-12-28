@@ -42,7 +42,7 @@ const initial = computed(() => {
   flex-shrink: 0;
   box-sizing: border-box;
   overflow: hidden;
-  font-weight: 500;
+  font-weight: 700;
   border-radius: 50%;
 }
 
@@ -52,8 +52,8 @@ const initial = computed(() => {
 }
 
 .partner {
-  color: #ffffff;
-  background-color: #191917;
+  color: var(--on-love);
+  background-color: #ffc9cc;
 }
 
 .small {

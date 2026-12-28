@@ -328,10 +328,10 @@ async function handleSave() {
   justify-content: center;
   gap: 16rpx;
   height: 340rpx;
-  margin-bottom: 28rpx;
+  margin-bottom: 24rpx;
   overflow: hidden;
-  background-color: var(--fill);
-  border-radius: var(--radius);
+  background-color: var(--surface);
+  border-radius: var(--radius-card);
 }
 
 .photo-image {
@@ -356,12 +356,8 @@ async function handleSave() {
   padding: 12rpx 26rpx;
   font-size: 25rpx;
   color: #ffffff;
-  background-color: rgba(20, 18, 14, 0.55);
+  background-color: rgba(74, 53, 38, 0.6);
   border-radius: 28rpx;
-}
-
-.photo + .card {
-  border-top: none;
 }
 
 .card-hint {
@@ -400,14 +396,15 @@ async function handleSave() {
   padding: 14rpx 32rpx;
   font-size: 26rpx;
   color: var(--ink-2);
-  border: 1px solid var(--line);
+  border: 3rpx solid var(--line);
   border-radius: 36rpx;
 }
 
 .chip.active {
-  color: var(--surface);
-  background-color: var(--ink);
-  border-color: var(--ink);
+  font-weight: 600;
+  color: var(--on-primary);
+  background-color: var(--primary-soft);
+  border-color: var(--outline);
 }
 
 .row {
@@ -436,8 +433,8 @@ async function handleSave() {
 .row-number {
   width: 36rpx;
   flex-shrink: 0;
-  font-size: 34rpx;
-  font-weight: 200;
+  font-size: 28rpx;
+  font-weight: 700;
   line-height: 88rpx;
   color: var(--ink);
 }
@@ -457,6 +454,7 @@ async function handleSave() {
 .add-row {
   padding: 16rpx 0 0;
   font-size: 27rpx;
-  color: var(--ink-2);
+  font-weight: 600;
+  color: var(--on-primary);
 }
 </style>

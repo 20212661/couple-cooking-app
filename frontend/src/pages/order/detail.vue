@@ -36,14 +36,14 @@
       </view>
       <view
         v-if="!['completed', 'cancelled'].includes(order.status)"
-        class="stage"
+        class="ui-card"
       >
         <OrderStatusBar :status="order.status" />
       </view>
 
       <!-- 吃完了：照片和两个人的记录 -->
       <template v-if="order.status === 'completed'">
-        <view class="finished-photos">
+        <view class="ui-card finished-photos">
           <MealPhotos :images="mealImages(order)" />
         </view>
         <MealReview
@@ -96,10 +96,14 @@
         <view
           v-for="task in tasks"
           :key="task.title"
-          class="task"
+          class="ui-card task"
           @tap="openTask(task.page)"
         >
           <view class="task-header">
+            <IconBubble
+              :name="task.icon"
+              :tint="task.tint"
+            />
             <text class="task-title">{{ task.title }}</text>
             <text class="task-count">{{ task.done }}/{{ task.total }}</text>
             <text class="task-arrow">›</text>
@@ -269,6 +273,7 @@ import { dishImage } from '../../utils/dish'
 import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
 import { orderCall } from '../../utils/share'
 import { partnerRequestTitle, roleLabelForUser, roleModeForUser, roleModeTitle } from '../../utils/role'
+import IconBubble from '../../components/IconBubble.vue'
 import MealPhotos from '../../components/MealPhotos.vue'
 import MealReview from '../../components/MealReview.vue'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
@@ -393,12 +398,16 @@ const tasks = computed(() => {
   }
   const shopping = {
     title: '买菜清单',
+    icon: 'cart',
+    tint: 'blue' as const,
     page: 'shopping',
     claims: claims(current.shoppingItems),
     ...shoppingProgress(current),
   }
   const cooking = {
     title: '做饭步骤',
+    icon: 'pot',
+    tint: 'green' as const,
     page: 'cooking',
     claims: claims(current.cookingSteps),
     ...cookingProgress(current),
@@ -503,7 +512,7 @@ function openTask(page: string) {
 
 <style scoped>
 .hero {
-  padding: 24rpx 0 40rpx;
+  padding: 12rpx 12rpx 32rpx;
 }
 
 .hero-row {
@@ -511,7 +520,7 @@ function openTask(page: string) {
   align-items: center;
   justify-content: space-between;
   min-height: 60rpx;
-  margin-top: 12rpx;
+  margin-top: 8rpx;
 }
 
 .hero-role {
@@ -519,26 +528,22 @@ function openTask(page: string) {
   color: var(--ink-3);
 }
 
-.stage {
-  padding-bottom: 48rpx;
-}
-
 .finished-photos {
   height: 460rpx;
-  margin-bottom: 40rpx;
+  padding: 20rpx;
 }
 
 .switch-request {
-  padding: 32rpx;
-  margin-bottom: 48rpx;
-  background-color: var(--primary-soft);
-  border-radius: var(--radius);
+  padding: 30rpx;
+  margin-bottom: 24rpx;
+  background-color: var(--love-soft);
+  border-radius: var(--radius-card);
 }
 
 .switch-title {
   display: block;
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -560,65 +565,46 @@ function openTask(page: string) {
   height: 80rpx;
 }
 
-.switch-actions .ui-btn:first-child {
-  background-color: var(--surface);
-}
-
-.tasks {
-  display: flex;
-  flex-direction: column;
-  gap: 20rpx;
-  padding-bottom: 44rpx;
-}
-
-.task {
-  padding: 30rpx 32rpx 32rpx;
-  background-color: var(--fill);
-  border-radius: var(--radius);
-}
-
 .task-header {
   display: flex;
-  align-items: baseline;
-  gap: 14rpx;
+  align-items: center;
+  gap: 18rpx;
   margin-bottom: 20rpx;
 }
 
 .task-claims {
-  margin-top: 16rpx;
+  margin-top: 14rpx;
 }
 
 .task-title {
   flex: 1;
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
 .task-count {
-  font-size: 40rpx;
-  font-weight: 300;
-  line-height: 1;
+  font-size: 34rpx;
+  font-weight: 700;
   color: var(--ink);
 }
 
 .task-arrow {
-  font-size: 30rpx;
-  line-height: 1;
+  font-size: 32rpx;
   color: var(--control);
 }
 
 .dish-item {
   display: flex;
   align-items: center;
-  gap: 24rpx;
-  padding: 16rpx 0;
+  gap: 22rpx;
+  padding: 12rpx 0;
 }
 
 .dish-thumb {
   flex-shrink: 0;
-  width: 120rpx;
-  height: 120rpx;
+  width: 112rpx;
+  height: 112rpx;
   border-radius: var(--radius);
 }
 
@@ -630,7 +616,7 @@ function openTask(page: string) {
 .dish-name {
   display: block;
   font-size: 29rpx;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -640,7 +626,7 @@ function openTask(page: string) {
 
 .cancel-link {
   display: block;
-  padding: 40rpx 0 16rpx;
+  padding: 24rpx 0 16rpx;
   font-size: 25rpx;
   text-align: center;
   color: var(--ink-3);

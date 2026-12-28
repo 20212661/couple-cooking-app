@@ -93,7 +93,7 @@
           class="step-item"
         >
           <view class="step-number">
-            <text>{{ String(step.stepNumber).padStart(2, '0') }}</text>
+            <text>{{ step.stepNumber }}</text>
           </view>
           <view class="step-content">
             <text class="step-desc">{{ step.description }}</text>
@@ -243,18 +243,22 @@ async function removeDish() {
 }
 
 .dish-page .ui-card {
-  margin: 0 40rpx;
+  margin: 0 28rpx 24rpx;
 }
 
 .photo {
   display: block;
   width: 100%;
-  height: 700rpx;
+  height: 640rpx;
   background-color: var(--fill);
 }
 
 .sheet {
-  padding: 44rpx 40rpx 40rpx;
+  position: relative;
+  padding: 40rpx 32rpx 36rpx;
+  margin: -56rpx 28rpx 24rpx;
+  background-color: var(--surface);
+  border-radius: var(--radius-card);
 }
 
 .title-row {
@@ -278,18 +282,16 @@ async function removeDish() {
 
 .facts {
   display: flex;
-  margin-top: 36rpx;
+  gap: 16rpx;
+  margin-top: 28rpx;
 }
 
 .fact {
   flex: 1;
-  padding-left: 24rpx;
-  border-left: 1px solid var(--line);
-}
-
-.fact:first-child {
-  padding-left: 0;
-  border-left: none;
+  padding: 18rpx 0 16rpx;
+  text-align: center;
+  background-color: var(--fill);
+  border-radius: var(--radius);
 }
 
 .fact-value,
@@ -298,8 +300,8 @@ async function removeDish() {
 }
 
 .fact-value {
-  font-size: 30rpx;
-  font-weight: 500;
+  font-size: 29rpx;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -314,16 +316,17 @@ async function removeDish() {
   align-items: center;
   justify-content: space-between;
   min-height: 68rpx;
-  margin-top: 36rpx;
+  margin-top: 28rpx;
 }
 
 .add-btn {
   padding: 0 32rpx;
   font-size: 26rpx;
-  font-weight: 500;
-  line-height: 68rpx;
+  font-weight: 700;
+  line-height: 64rpx;
   color: var(--on-primary);
   background: var(--primary);
+  border: 3rpx solid var(--outline);
   border-radius: 34rpx;
 }
 
@@ -357,17 +360,21 @@ async function removeDish() {
 
 .step-item {
   display: flex;
-  gap: 28rpx;
-  padding: 20rpx 0;
+  gap: 22rpx;
+  padding: 18rpx 0;
 }
 
 .step-number {
   flex-shrink: 0;
-  width: 56rpx;
-  font-size: 40rpx;
-  font-weight: 200;
+  width: 48rpx;
+  height: 48rpx;
+  font-size: 25rpx;
+  font-weight: 700;
   line-height: 48rpx;
-  color: var(--ink);
+  text-align: center;
+  color: var(--on-primary);
+  background-color: var(--primary);
+  border-radius: 50%;
 }
 
 .step-content {

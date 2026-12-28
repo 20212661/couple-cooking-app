@@ -36,13 +36,13 @@ defineEmits<{
   box-sizing: border-box;
   width: calc(50% - 8rpx);
   padding: 26rpx 24rpx;
-  border: 1px solid var(--line);
+  border: 3rpx solid var(--line);
   border-radius: var(--radius);
 }
 
 .mode-card.active {
-  background-color: var(--ink);
-  border-color: var(--ink);
+  background-color: var(--primary-soft);
+  border-color: var(--outline);
 }
 
 .mode-title {
@@ -52,19 +52,11 @@ defineEmits<{
   color: var(--ink);
 }
 
-.mode-card.active .mode-title {
-  color: var(--surface);
-}
-
 .mode-desc {
   display: block;
   margin-top: 8rpx;
   font-size: 22rpx;
   line-height: 1.45;
   color: var(--ink-3);
-}
-
-.mode-card.active .mode-desc {
-  color: rgba(255, 255, 255, 0.66);
 }
 </style>

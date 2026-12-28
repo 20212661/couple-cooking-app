@@ -1,6 +1,6 @@
 <template>
   <view
-    class="history-card"
+    class="ui-card history-card"
     @tap="emit('select', order.orderId)"
   >
     <view class="history-photos">
@@ -71,7 +71,7 @@ const roleLabel = computed(() => roleLabelForUser(props.order, props.currentUser
 
 .history-dishes {
   font-size: 29rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -86,8 +86,9 @@ const roleLabel = computed(() => roleLabelForUser(props.order, props.currentUser
   padding: 0 24rpx;
   font-size: 24rpx;
   line-height: 56rpx;
-  color: var(--ink);
-  border: 1px solid var(--ink);
+  font-weight: 600;
+  color: var(--on-primary);
+  border: 3rpx solid var(--outline);
   border-radius: 29rpx;
 }
 </style>
