@@ -6,7 +6,6 @@ services:
       context: ../backend
       args:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
-        SQLITE_BINARY_HOST: ${SQLITE_BINARY_HOST:-}
     # 让 node 能正常响应停止信号
     init: true
     restart: unless-stopped
