@@ -44,6 +44,15 @@ page {
 }
 
 /* #ifdef H5 */
+/* 隐藏页面滚动条：它出现和消失时窗口宽度会变，居中的页面会左右跳，底部栏也会对不齐 */
+html {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
 /* 电脑上页面居中显示（宽度见 pages.json 的 maxWidth），两侧用灰色隔开 */
 @media (min-width: 451px) {
   body {

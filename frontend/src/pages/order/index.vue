@@ -5,6 +5,7 @@
         v-if="currentOrder"
         :order="currentOrder"
         :current-user-id="currentUserId"
+        photos
         @select="goDetail"
       />
       <template v-else>

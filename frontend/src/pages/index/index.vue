@@ -8,7 +8,13 @@
         <CoupleAvatars />
         <text class="kitchen-name">{{ kitchenName }}</text>
       </view>
-      <text class="header-title">今天吃什么呀</text>
+      <!-- 已经有一餐在进行时，用它的状态当标题 -->
+      <text
+        v-if="!meal.currentOrder"
+        class="header-title"
+      >
+        今天吃什么呀
+      </text>
     </view>
 
     <!-- 正在进行的这一餐 -->
