@@ -59,28 +59,21 @@ const emit = defineEmits<{
 .cooking-step {
   display: flex;
   align-items: flex-start;
-  gap: 20rpx;
-  padding: 26rpx 24rpx;
-  border-radius: 20rpx;
-}
-
-.cooking-step.next {
-  --tag-bg: var(--surface);
-
-  background-color: var(--accent-soft);
+  gap: 24rpx;
+  padding: 28rpx 0;
 }
 
 .step-number {
   flex-shrink: 0;
-  width: 40rpx;
-  font-size: 34rpx;
-  font-weight: 600;
-  line-height: 44rpx;
-  color: var(--ink-3);
+  width: 44rpx;
+  font-size: 40rpx;
+  font-weight: 300;
+  line-height: 48rpx;
+  color: var(--control);
 }
 
 .cooking-step.next .step-number {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .step-content {
@@ -89,17 +82,25 @@ const emit = defineEmits<{
 }
 
 .step-tag {
-  display: block;
-  margin-bottom: 4rpx;
-  font-size: 23rpx;
-  font-weight: 500;
-  color: var(--accent);
+  display: inline-block;
+  padding: 0 12rpx;
+  margin-bottom: 8rpx;
+  font-size: 20rpx;
+  line-height: 34rpx;
+  color: var(--on-primary);
+  background-color: var(--primary);
+  border-radius: 6rpx;
 }
 
 .step-desc {
   display: block;
-  font-size: 30rpx;
-  line-height: 1.6;
+  font-size: 29rpx;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.cooking-step.next .step-desc {
+  font-weight: 500;
   color: var(--ink);
 }
 
@@ -110,8 +111,8 @@ const emit = defineEmits<{
 .step-time {
   display: block;
   margin-top: 4rpx;
-  font-size: 23rpx;
-  color: var(--done);
+  font-size: 22rpx;
+  color: var(--ink-3);
 }
 
 .check-btn {
@@ -120,20 +121,21 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 48rpx;
-  height: 48rpx;
-  font-size: 28rpx;
-  color: #ffffff;
+  width: 44rpx;
+  height: 44rpx;
+  margin-top: 2rpx;
+  font-size: 24rpx;
+  color: var(--surface);
   border: 1px solid var(--control);
   border-radius: 50%;
 }
 
 .cooking-step.next .check-btn {
-  border-color: var(--highlight);
+  border-color: var(--ink);
 }
 
 .cooking-step.checked .check-btn {
-  background-color: var(--done);
-  border-color: var(--done);
+  background-color: var(--ink);
+  border-color: var(--ink);
 }
 </style>

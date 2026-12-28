@@ -14,11 +14,6 @@
           tone="partner"
         />
       </view>
-      <image
-        class="heart"
-        src="/static/icon/heart.png"
-        mode="aspectFit"
-      />
     </template>
   </view>
 </template>
@@ -32,21 +27,16 @@ const userStore = useUserStore()
 
 <style scoped>
 .couple-avatars {
-  position: relative;
   display: flex;
+  align-items: center;
   flex-shrink: 0;
 }
 
 .second {
-  margin-left: -8rpx;
+  /* 白边把叠在一起的两个头像分开 */
+  margin-left: -14rpx;
+  border: 4rpx solid var(--surface);
+  border-radius: 50%;
 }
 
-.heart {
-  position: absolute;
-  bottom: -6rpx;
-  left: 50%;
-  width: 30rpx;
-  height: 30rpx;
-  margin-left: -19rpx;
-}
 </style>

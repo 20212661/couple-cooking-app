@@ -2,7 +2,6 @@
   <view class="progress-bar">
     <view
       class="progress-fill"
-      :class="{ full: total > 0 && done === total }"
       :style="{ width: percent + '%' }"
     />
   </view>
@@ -21,20 +20,16 @@ const percent = computed(() => (props.total === 0 ? 0 : Math.round((props.done /
 
 <style scoped>
 .progress-bar {
-  height: 14rpx;
+  height: 6rpx;
   overflow: hidden;
-  background-color: var(--fill);
-  border-radius: 7rpx;
+  background-color: var(--line);
+  border-radius: 3rpx;
 }
 
 .progress-fill {
   height: 100%;
-  background: var(--primary);
-  border-radius: 7rpx;
-  transition: width 0.3s;
-}
-
-.progress-fill.full {
-  background: var(--done);
+  background: var(--progress, var(--ink));
+  border-radius: 3rpx;
+  transition: width 0.4s ease;
 }
 </style>

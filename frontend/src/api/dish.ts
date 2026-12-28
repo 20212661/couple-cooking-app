@@ -10,8 +10,11 @@ export interface DishItem {
   cookingTime: number
   createdBy: number
   createdAt: string
-  /** 吃过几次，只有菜品列表会返回 */
+  /** 想吃这道菜的人 */
+  wishedBy?: number[]
+  /** 吃过几次、最近一次是什么时候，只有菜品列表会返回 */
   cookedCount?: number
+  lastCookedAt?: string | null
 }
 
 export interface DishIngredient {
@@ -77,10 +80,11 @@ export function deleteDish(id: number) {
   return request<{ dishId: number }>({ url: `/dishes/${id}`, method: 'DELETE' })
 }
 
-/** GET /api/dishes/random — 随机推荐菜品 */
-export function getRandomDishes(count = 1) {
-  return request<DishItem[]>({
-    url: '/dishes/random',
-    data: { count },
+/** PUT /api/dishes/:id/wish — 标记或取消「我想吃」，另一半能看到 */
+export function setDishWish(id: number, wished: boolean) {
+  return request<{ dishId: number; wished: boolean }>({
+    url: `/dishes/${id}/wish`,
+    method: 'PUT',
+    data: { wished },
   })
 }

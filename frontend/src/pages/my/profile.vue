@@ -60,6 +60,7 @@ import { chooseImage } from '../../api/upload'
 // #endif
 import UserAvatar from '../../components/UserAvatar.vue'
 import { useUserStore } from '../../stores/user'
+import { isDefaultNickname } from '../../utils/names'
 
 const userStore = useUserStore()
 
@@ -74,7 +75,9 @@ onLoad(async () => {
   } catch {
     uni.showToast({ title: '加载失败，请稍后重试', icon: 'none' })
   }
-  nickname.value = userStore.profile?.nickname ?? ''
+  // 自动生成的昵称不填进去，让用户直接输入自己的
+  const current = userStore.profile?.nickname
+  nickname.value = isDefaultNickname(current) ? '' : current ?? ''
   avatarUrl.value = userStore.profile?.avatarUrl ?? ''
 })
 
@@ -156,10 +159,6 @@ async function handleSave() {
   margin-bottom: 12rpx;
   font-size: 26rpx;
   color: var(--ink-2);
-}
-
-.input {
-  background-color: var(--surface);
 }
 
 .save-btn {

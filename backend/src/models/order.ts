@@ -141,6 +141,38 @@ export function toOrderSummary(order: OrderRow) {
   };
 }
 
+interface ReviewRow {
+  order_id: number;
+  user_id: number;
+  rating: number;
+  content: string;
+  image_url: string;
+  created_at: string;
+}
+
+function toReview(row: ReviewRow) {
+  return {
+    userId: row.user_id,
+    rating: row.rating,
+    content: row.content,
+    imageUrl: row.image_url,
+    createdAt: row.created_at,
+  };
+}
+
+/** 一次查询取出多个订单的吃饭日记，按订单 ID 分组 */
+export function loadReviews(db: Database.Database, orderIds: number[]) {
+  const rows = db.prepare(
+    `SELECT order_id, user_id, rating, content, image_url, created_at FROM order_reviews
+     WHERE order_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, user_id`
+  ).all(JSON.stringify(orderIds)) as ReviewRow[];
+
+  const byOrder = new Map<number, ReturnType<typeof toReview>[]>();
+  for (const id of orderIds) byOrder.set(id, []);
+  for (const row of rows) byOrder.get(row.order_id)?.push(toReview(row));
+  return byOrder;
+}
+
 /** 完整的订单详情响应 */
 export function buildOrderResponse(db: Database.Database, order: OrderRow) {
   const orderId = order.order_id;
@@ -184,6 +216,7 @@ export function buildOrderResponse(db: Database.Database, order: OrderRow) {
       createdAt: pendingSwitch.created_at,
     } : null,
     items: loadOrderItems(db, [orderId]).get(orderId) ?? [],
+    reviews: loadReviews(db, [orderId]).get(orderId) ?? [],
     shoppingItems: shoppingItems.map((si) => ({
       itemId: si.item_id,
       name: si.name,

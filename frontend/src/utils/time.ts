@@ -17,8 +17,35 @@ export function formatClock(value: string): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-/** 本地时间 MM-DD HH:MM */
-export function formatDateTime(value: string): string {
+/** 本地时间，例如「12月28日」；不是今年的带上年份 */
+export function formatDay(value: string): string {
   const d = parseServerTime(value)
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${formatClock(value)}`
+  const day = `${d.getMonth() + 1}月${d.getDate()}日`
+  return d.getFullYear() === new Date().getFullYear() ? day : `${d.getFullYear()}年${day}`
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** 今天是第几天，按本地日期计算；用来让推荐每天换一批 */
+export function today(): number {
+  const now = new Date()
+  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY_MS
+}
+
+/** 距离服务端时间 value 过去了几个自然日 */
+export function daysSince(value: string): number {
+  const d = parseServerTime(value)
+  return today() - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS
+}
+
+/** 在一起的第几天，当天算第 1 天；date 格式 YYYY-MM-DD */
+export function daysTogether(date: string): number {
+  const [year, month, day] = date.split('-').map(Number)
+  return today() - Date.UTC(year, month - 1, day) / DAY_MS + 1
+}
+
+/** 今天的本地日期 YYYY-MM-DD */
+export function localDate(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }

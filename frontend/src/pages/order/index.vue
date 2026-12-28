@@ -7,33 +7,36 @@
         :current-user-id="currentUserId"
         @select="goDetail"
       />
-      <view
-        v-else
-        class="ui-card empty"
-      >
-        <image
-          class="empty-icon"
-          src="/static/icon/empty.png"
-          mode="aspectFit"
-        />
-        <text class="ui-hint">{{ emptyCurrentText }}</text>
-        <view
-          v-if="loaded"
-          class="ui-btn primary create-btn"
-          @tap="goCreate"
-        >
-          <text>去点菜</text>
-        </view>
-      </view>
+      <template v-else>
+        <text class="ui-h1">{{ loaded ? '下一顿吃什么' : '加载中...' }}</text>
+        <template v-if="loaded">
+          <text class="ui-hint lead">现在没有进行中的订单，挑一套，或者自己去选。</text>
+          <view class="sets">
+            <MealSets
+              :sets="mealSets"
+              @pick="pickSet"
+            />
+          </view>
+          <view
+            class="ui-btn primary"
+            @tap="goMenu"
+          >
+            <text>去点菜</text>
+          </view>
+        </template>
+      </template>
     </view>
 
-    <view class="ui-section">
-      <text class="ui-h2">历史订单</text>
+    <view
+      v-if="loaded"
+      class="ui-card ui-section"
+    >
+      <text class="ui-h2">一起吃过的</text>
       <text
         v-if="historyOrders.length === 0"
         class="ui-hint"
       >
-        {{ loaded ? '暂无历史订单' : '加载中...' }}
+        吃完第一顿，这里就会开始记录。
       </text>
       <view
         v-for="order in historyOrders"
@@ -52,13 +55,19 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { getDishes } from '../../api/dish'
+import type { DishItem } from '../../api/dish'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import { getCurrentOrder, getOrderHistory } from '../../api/order'
 import type { OrderDetail, OrderHistoryItem } from '../../api/order'
 import MealCard from '../../components/MealCard.vue'
+import MealSets from '../../components/MealSets.vue'
 import OrderCard from '../../components/OrderCard.vue'
+import { useCartStore } from '../../stores/cart'
 import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
+import { suggestMealSets } from '../../utils/suggest'
+import type { MealSet } from '../../utils/suggest'
 
 const userStore = useUserStore()
 
@@ -67,13 +76,15 @@ const historyOrders = ref<OrderHistoryItem[]>([])
 const loaded = ref(false)
 
 const currentUserId = computed(() => userStore.profile?.userId ?? 0)
-const emptyCurrentText = computed(() => (loaded.value ? '现在没有进行中的订单' : '加载中...'))
+const dishes = ref<DishItem[]>([])
+const mealSets = computed(() => suggestMealSets(dishes.value))
 
 async function loadOrders() {
   try {
-    const [current, history] = await Promise.all([
+    const [current, history, menu] = await Promise.all([
       getCurrentOrder(),
       getOrderHistory(),
+      getDishes(),
       userStore.ensureLoaded(),
     ])
     if (!current.success || !history.success) {
@@ -82,6 +93,7 @@ async function loadOrders() {
     }
     currentOrder.value = current.data ?? null
     historyOrders.value = history.data ?? []
+    dishes.value = menu.data ?? []
     loaded.value = true
   } catch {
     uni.showToast({ title: '加载失败，请下拉重试', icon: 'none' })
@@ -92,7 +104,13 @@ function goDetail(orderId: number) {
   uni.navigateTo({ url: `/pages/order/detail?id=${orderId}` })
 }
 
-function goCreate() {
+/** 把整套放进购物车，回到点菜页再调整 */
+function pickSet(set: MealSet) {
+  useCartStore().replace(set.dishes.map((dish) => ({ dish, quantity: 1, notes: '' })))
+  goMenu()
+}
+
+function goMenu() {
   uni.switchTab({ url: '/pages/index/index' })
 }
 
@@ -119,27 +137,19 @@ onPullDownRefresh(async () => {
 
 <style scoped>
 .current {
-  margin-bottom: 36rpx;
+  padding-bottom: 48rpx;
 }
 
-.empty-icon {
-  width: 112rpx;
-  height: 112rpx;
+.lead {
+  margin-top: 10rpx;
 }
 
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 20rpx;
-  padding: 40rpx 32rpx;
-}
-
-.create-btn {
-  width: 280rpx;
+.sets {
+  /* 横向滑动时一直滑到屏幕边缘 */
+  margin: 36rpx -40rpx 44rpx 0;
 }
 
 .history-row {
-  margin-bottom: 20rpx;
+  margin-bottom: 52rpx;
 }
 </style>

@@ -21,14 +21,9 @@
     </view>
 
     <template v-else>
-      <view class="ui-card">
+      <view class="progress">
         <view class="progress-header">
-          <image
-            class="progress-icon"
-            src="/static/icon/pot.png"
-            mode="aspectFit"
-          />
-          <text class="ui-h2">{{ doneText || '烹饪进度' }}</text>
+          <text class="ui-h1">{{ doneText || '做饭步骤' }}</text>
           <text class="progress-count">{{ progress.completed }}/{{ progress.total }}</text>
         </view>
         <ProgressBar
@@ -45,7 +40,7 @@
         <view class="dish-header">
           <image
             class="dish-thumb"
-            :src="dishImage({ name: dish.dishName, imageUrl: dish.imageUrl })"
+            :src="dishImage(dish)"
             mode="aspectFill"
           />
           <text class="ui-h2 dish-title">{{ dish.dishName }}</text>
@@ -264,45 +259,39 @@ async function handleComplete() {
 </script>
 
 <style scoped>
-.progress-header {
-  display: flex;
-  align-items: center;
-  gap: 14rpx;
-  margin-bottom: 18rpx;
+.progress {
+  padding: 24rpx 0 44rpx;
 }
 
-.progress-header .ui-h2 {
+.progress-header {
+  display: flex;
+  align-items: baseline;
+  gap: 24rpx;
+  margin-bottom: 28rpx;
+}
+
+.progress-header .ui-h1 {
   flex: 1;
 }
 
-.progress-icon {
-  width: 48rpx;
-  height: 48rpx;
-}
-
 .progress-count {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.dish-group {
-  padding: 24rpx 12rpx 16rpx;
-  margin-top: 20rpx;
+  font-size: 52rpx;
+  font-weight: 200;
+  line-height: 1;
+  color: var(--ink);
 }
 
 .dish-header {
   display: flex;
   align-items: center;
-  gap: 18rpx;
-  padding: 0 16rpx;
+  gap: 22rpx;
   margin-bottom: 12rpx;
 }
 
 .dish-thumb {
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 18rpx;
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: var(--radius);
 }
 
 .dish-title {

@@ -29,39 +29,42 @@ defineEmits<{
 .mode-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 18rpx;
+  gap: 16rpx;
 }
 
 .mode-card {
   box-sizing: border-box;
-  width: calc(50% - 9rpx);
-  padding: 24rpx;
-  background-color: var(--fill);
-  border: 2px solid transparent;
-  border-radius: 24rpx;
+  width: calc(50% - 8rpx);
+  padding: 26rpx 24rpx;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 .mode-card.active {
-  background-color: var(--accent-soft);
-  border-color: var(--highlight);
+  background-color: var(--ink);
+  border-color: var(--ink);
 }
 
 .mode-title {
   display: block;
   font-size: 29rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .mode-card.active .mode-title {
-  color: var(--accent);
+  color: var(--surface);
 }
 
 .mode-desc {
   display: block;
-  margin-top: 6rpx;
+  margin-top: 8rpx;
   font-size: 22rpx;
   line-height: 1.45;
   color: var(--ink-3);
+}
+
+.mode-card.active .mode-desc {
+  color: rgba(255, 255, 255, 0.66);
 }
 </style>

@@ -42,28 +42,27 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52rpx;
-  height: 52rpx;
-  font-size: 36rpx;
-  font-weight: 600;
+  width: 56rpx;
+  height: 56rpx;
+  font-size: 34rpx;
+  font-weight: 400;
   line-height: 1;
+  color: var(--ink);
   border-radius: 50%;
 }
 
 .minus {
-  color: var(--ink-2);
   border: 1px solid var(--control);
 }
 
 .plus {
-  color: var(--on-primary);
-  background: var(--primary);
+  background-color: var(--primary);
 }
 
 .qty-value {
-  min-width: 52rpx;
-  font-size: 29rpx;
-  font-weight: 600;
+  min-width: 56rpx;
+  font-size: 28rpx;
+  font-weight: 500;
   text-align: center;
   color: var(--ink);
 }

@@ -11,6 +11,7 @@ interface CoupleSpaceRow {
   invite_code: string;
   status: string;
   created_at: string;
+  together_since: string | null;
 }
 
 // 去掉了容易混淆的 0/O、1/I
@@ -126,6 +127,33 @@ export function getCurrentCoupleSpace(req: Request, res: Response): void {
     inviteCode: space.invite_code,
     status: space.status,
     createdAt: space.created_at,
+    togetherSince: space.together_since,
     partner: partner ?? null,
   });
+}
+
+/** 是否是真实存在的日期，排除 2024-02-31 这类会被自动进位的值 */
+function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/**
+ * PUT /api/couple/together-since
+ * 设置在一起的日期，两个人共用。Body: { date: 'YYYY-MM-DD' }
+ */
+export function setTogetherSince(req: Request, res: Response): void {
+  const userId = requireUserId(req);
+  const { date } = req.body as { date?: unknown };
+  if (!isCalendarDate(date)) throw new HttpError(400, '日期格式不正确');
+  // 服务器按 UTC 计算，用户所在时区最多早一天
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  if (date > tomorrow) throw new HttpError(400, '不能选择将来的日期');
+
+  const db = getDb();
+  const space = findUserCoupleSpace(db, userId);
+  if (!space) throw new HttpError(400, '还没有情侣空间');
+  db.prepare('UPDATE couple_spaces SET together_since = ? WHERE couple_space_id = ?').run(date, space.couple_space_id);
+  sendData(res, { togetherSince: date });
 }

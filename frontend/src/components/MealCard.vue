@@ -47,16 +47,21 @@ const task = computed(() => {
 
 <style scoped>
 .meal-card {
-  padding: 24rpx 24rpx 20rpx;
-  background-color: var(--surface);
+  /* 正在进行的这一餐用深色，和其他内容区分开；里面的组件跟着换成浅色文字 */
+  --ink: #ffffff;
+  --ink-2: rgba(255, 255, 255, 0.78);
+  --ink-3: rgba(255, 255, 255, 0.62);
+  --line: rgba(255, 255, 255, 0.2);
+
+  padding: 32rpx;
+  background-color: #191917;
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 
 .meal-main {
   display: flex;
   align-items: center;
-  gap: 18rpx;
+  gap: 24rpx;
 }
 
 .meal-info {
@@ -73,28 +78,24 @@ const task = computed(() => {
 }
 
 .meal-headline {
-  font-size: 30rpx;
-  font-weight: 700;
+  font-size: 32rpx;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .meal-dishes {
-  margin-top: 4rpx;
+  margin-top: 6rpx;
   font-size: 24rpx;
   color: var(--ink-3);
 }
 
 .meal-link {
   flex-shrink: 0;
-  padding: 8rpx 18rpx;
-  font-size: 23rpx;
-  font-weight: 600;
-  color: var(--accent);
-  background-color: var(--accent-soft);
-  border-radius: 24rpx;
+  font-size: 24rpx;
+  color: var(--primary);
 }
 
 .meal-progress {
-  margin-top: 20rpx;
+  margin-top: 28rpx;
 }
 </style>

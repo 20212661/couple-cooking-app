@@ -5,6 +5,8 @@ interface CoupleSpaceData {
   inviteCode?: string
   status?: string
   createdAt?: string
+  /** 在一起的日期 YYYY-MM-DD，还没填时为 null */
+  togetherSince?: string | null
   partner: {
     userId: number
     nickname: string
@@ -33,5 +35,14 @@ export function bindCoupleSpace(inviteCode: string) {
 export function getCurrentCoupleSpace() {
   return request<CoupleSpaceData | null>({
     url: '/couple/current',
+  })
+}
+
+/** PUT /api/couple/together-since — 设置在一起的日期，两个人共用 */
+export function setTogetherSince(date: string) {
+  return request<{ togetherSince: string }>({
+    url: '/couple/together-since',
+    method: 'PUT',
+    data: { date },
   })
 }

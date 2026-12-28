@@ -81,11 +81,14 @@ after(async () => {
 test('每个新建的情侣空间都有带步骤的默认菜品', async () => {
   for (let i = 0; i < 2; i++) {
     const { a, dishIds } = await createCouple();
-    assert.equal(dishIds.length, 8);
+    assert.ok(dishIds.length >= 30);
     for (const id of dishIds) {
       const detail = await call(a.token, 'GET', `/dishes/${id}`);
       assert.ok(detail.data.steps.length > 0, `${detail.data.name} 没有步骤`);
       assert.ok(detail.data.ingredients.length > 0, `${detail.data.name} 没有食材`);
+      const photo = await fetch(baseUrl.replace('/api', detail.data.imageUrl));
+      assert.equal(photo.headers.get('content-type'), 'image/jpeg', `${detail.data.name} 没有照片`);
+      await photo.arrayBuffer();
     }
   }
 });
@@ -464,6 +467,78 @@ test('派给另一半：派的人可以收回，对方可以退回，剩下的�
   );
 });
 
+/** 从选菜到完成走一遍，返回订单 ID */
+async function finishMeal(token: string, dishIds: number[]): Promise<number> {
+  const orderId = await createOrder(token, 'together', dishIds);
+  for (const step of ['submit', 'confirm', 'start-cooking', 'complete']) {
+    assert.equal((await call(token, 'POST', `/orders/${orderId}/${step}`)).status, 200);
+  }
+  return orderId;
+}
+
+test('想吃的菜两个人都能看到，吃过之后自动清掉', async () => {
+  const { a, b, dishIds } = await createCouple();
+  const [eaten, other] = dishIds;
+  const find = async (id: number) =>
+    (await call(a.token, 'GET', '/dishes')).data.find((d: { dishId: number }) => d.dishId === id);
+
+  for (const id of [eaten, eaten, other]) {
+    assert.equal((await call(b.token, 'PUT', `/dishes/${id}/wish`, { wished: true })).status, 200);
+  }
+  await call(a.token, 'PUT', `/dishes/${other}/wish`, { wished: true });
+  await call(a.token, 'PUT', `/dishes/${other}/wish`, { wished: false });
+  assert.deepEqual((await find(eaten)).wishedBy, [b.userId]);
+  assert.deepEqual((await find(other)).wishedBy, [b.userId]);
+  assert.equal((await find(eaten)).lastCookedAt, null);
+  assert.equal((await call(a.token, 'PUT', `/dishes/${other}/wish`, { wished: 'yes' })).status, 400);
+
+  await finishMeal(a.token, [eaten]);
+  assert.deepEqual((await find(eaten)).wishedBy, []);
+  assert.ok((await find(eaten)).lastCookedAt);
+  assert.deepEqual((await find(other)).wishedBy, [b.userId]);
+
+  const outsider = await createCouple();
+  assert.equal((await call(outsider.a.token, 'PUT', `/dishes/${other}/wish`, { wished: true })).status, 404);
+});
+
+test('吃饭日记：吃完才能写，两个人各写各的，可以修改', async () => {
+  const { a, b, dishIds } = await createCouple();
+  const orderId = await createOrder(a.token, 'together', dishIds.slice(0, 1));
+  const url = `/orders/${orderId}/review`;
+  assert.equal((await call(a.token, 'PUT', url, { rating: 3 })).status, 400);
+  await call(a.token, 'POST', `/orders/${orderId}/cancel`);
+
+  const done = await finishMeal(a.token, dishIds.slice(0, 1));
+  const doneUrl = `/orders/${done}/review`;
+  const photo = (await upload(a.token, PNG)).data.url;
+  assert.equal((await call(a.token, 'PUT', doneUrl, { rating: 2, content: ' 有点咸 ' })).status, 200);
+  await call(a.token, 'PUT', doneUrl, { rating: 3, content: '其实很好吃', imageUrl: photo });
+  await call(b.token, 'PUT', doneUrl, { rating: 2 });
+
+  const history = await call(b.token, 'GET', '/orders/history');
+  assert.deepEqual(
+    history.data[0].reviews.map((r: Record<string, unknown>) => [r.userId, r.rating, r.content, r.imageUrl]),
+    [[a.userId, 3, '其实很好吃', photo], [b.userId, 2, '', '']],
+  );
+  assert.equal((await call(a.token, 'GET', `/orders/${done}`)).data.reviews.length, 2);
+
+  for (const body of [{ rating: 4 }, { rating: 0 }, {}, { rating: 1, content: 'x'.repeat(201) }, { rating: 1, imageUrl: 'https://x.com/a.png' }]) {
+    assert.equal((await call(a.token, 'PUT', doneUrl, body)).status, 400);
+  }
+  const outsider = await createCouple();
+  assert.equal((await call(outsider.a.token, 'PUT', doneUrl, { rating: 3 })).status, 404);
+});
+
+test('在一起的日期两个人共用，拒绝无效和将来的日期', async () => {
+  const { a, b } = await createCouple();
+  assert.equal((await call(a.token, 'GET', '/couple/current')).data.togetherSince, null);
+  assert.equal((await call(a.token, 'PUT', '/couple/together-since', { date: '2024-02-29' })).status, 200);
+  assert.equal((await call(b.token, 'GET', '/couple/current')).data.togetherSince, '2024-02-29');
+  for (const date of ['2024-02-31', '2024-2-1', '2999-01-01', '', null]) {
+    assert.equal((await call(a.token, 'PUT', '/couple/together-since', { date })).status, 400);
+  }
+});
+
 test('不能访问其他情侣空间的数据', async () => {
   const { a, dishIds } = await createCouple();
   const outsider = await createCouple();
@@ -572,6 +647,10 @@ test('清理图片时只删除超过一天且没有使用的', async () => {
   const removed = await call(a.token, 'POST', '/dishes', { ...NEW_DISH, name: '要删的菜', imageUrl: deletedDish });
   assert.equal((await call(a.token, 'DELETE', `/dishes/${removed.data.dishId}`)).status, 200);
 
+  const diary = await newImage();
+  const mealId = await finishMeal(a.token, [dish.data.dishId]);
+  assert.equal((await call(b.token, 'PUT', `/orders/${mealId}/review`, { rating: 3, imageUrl: diary })).status, 200);
+
   // 目录里没有登记过的文件不能动
   const unknown = `/uploads/${'0'.repeat(32)}.png`;
   fs.writeFileSync(fileOf(unknown), PNG);
@@ -580,7 +659,7 @@ test('清理图片时只删除超过一天且没有使用的', async () => {
   const fresh = await newImage();
   deleteUnusedImages();
 
-  for (const url of [avatar, current, deletedDish, unknown, fresh]) assert.ok(fs.existsSync(fileOf(url)), url);
+  for (const url of [avatar, current, deletedDish, diary, unknown, fresh]) assert.ok(fs.existsSync(fileOf(url)), url);
   for (const url of [replaced, abandoned]) assert.ok(!fs.existsSync(fileOf(url)), url);
   assert.equal(deleteUnusedImages(), 0);
 });

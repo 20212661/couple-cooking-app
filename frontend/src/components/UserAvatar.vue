@@ -11,20 +11,27 @@
     class="user-avatar"
     :class="[size, tone]"
   >
-    <text>{{ name.charAt(0) || '用' }}</text>
+    <text>{{ initial }}</text>
   </view>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { resolveImageUrl } from '../api/request'
+import { isDefaultNickname } from '../utils/names'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   url: string
   name: string
   size?: 'small' | 'medium' | 'large'
   /** 没有头像时的底色，用来区分两个人 */
   tone?: 'me' | 'partner'
 }>(), { size: 'medium', tone: 'me' })
+
+const initial = computed(() => {
+  if (isDefaultNickname(props.name) || props.name === 'TA') return props.tone === 'me' ? '我' : 'TA'
+  return props.name.charAt(0)
+})
 </script>
 
 <style scoped>
@@ -35,36 +42,35 @@ withDefaults(defineProps<{
   flex-shrink: 0;
   box-sizing: border-box;
   overflow: hidden;
-  border: 4rpx solid #ffffff;
-  font-weight: 700;
+  font-weight: 500;
   border-radius: 50%;
 }
 
 .me {
-  color: var(--accent);
-  background-color: var(--accent-soft);
+  color: var(--on-primary);
+  background-color: var(--primary);
 }
 
 .partner {
-  color: var(--partner);
-  background-color: var(--partner-soft);
+  color: #ffffff;
+  background-color: #191917;
 }
 
 .small {
-  width: 72rpx;
-  height: 72rpx;
-  font-size: 30rpx;
+  width: 64rpx;
+  height: 64rpx;
+  font-size: 25rpx;
 }
 
 .medium {
   width: 104rpx;
   height: 104rpx;
-  font-size: 42rpx;
+  font-size: 38rpx;
 }
 
 .large {
   width: 168rpx;
   height: 168rpx;
-  font-size: 64rpx;
+  font-size: 56rpx;
 }
 </style>

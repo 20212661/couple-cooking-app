@@ -101,7 +101,7 @@ function confirmEdit() {
   display: flex;
   align-items: center;
   gap: 20rpx;
-  min-height: 96rpx;
+  min-height: 104rpx;
 }
 
 .checkbox {
@@ -110,20 +110,20 @@ function confirmEdit() {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 48rpx;
-  height: 48rpx;
+  width: 44rpx;
+  height: 44rpx;
   border: 1px solid var(--control);
   border-radius: 50%;
 }
 
 .checkbox.active {
-  background-color: var(--done);
-  border-color: var(--done);
+  background-color: var(--ink);
+  border-color: var(--ink);
 }
 
 .check-icon {
-  font-size: 28rpx;
-  color: #ffffff;
+  font-size: 24rpx;
+  color: var(--surface);
 }
 
 .item-content {
@@ -146,7 +146,7 @@ function confirmEdit() {
   padding: 4rpx 0;
   font-size: 30rpx;
   color: var(--ink);
-  border-bottom: 1px solid var(--highlight);
+  border-bottom: 1px solid var(--ink);
 }
 
 .item-actions {
@@ -159,12 +159,12 @@ function confirmEdit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 64rpx;
-  height: 64rpx;
+  width: 56rpx;
+  height: 72rpx;
 }
 
 .action-text {
-  font-size: 30rpx;
-  color: var(--ink-3);
+  font-size: 28rpx;
+  color: var(--control);
 }
 </style>

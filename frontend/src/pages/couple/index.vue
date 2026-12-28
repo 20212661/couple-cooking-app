@@ -9,11 +9,11 @@
       <view class="ui-card bound-card">
         <UserAvatar
           :url="userStore.partner.avatarUrl"
-          :name="userStore.partner.nickname || '另一半'"
+          :name="userStore.partner.nickname"
           tone="partner"
         />
         <view class="bound-info">
-          <text class="partner-name">{{ userStore.partner.nickname || '另一半' }}</text>
+          <text class="partner-name">{{ userStore.partnerName }}</text>
           <text class="bound-label">已绑定</text>
         </view>
       </view>
@@ -250,7 +250,7 @@ function goToHome() {
 
 <style scoped>
 .header {
-  margin: 16rpx 8rpx 36rpx;
+  margin: 24rpx 0 48rpx;
 }
 
 .header .ui-hint {
@@ -271,7 +271,7 @@ function goToHome() {
 .partner-name {
   display: block;
   font-size: 34rpx;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -279,16 +279,12 @@ function goToHome() {
   display: block;
   margin-top: 6rpx;
   font-size: 26rpx;
-  color: var(--done);
+  color: var(--ink-3);
 }
 
 .btn-home {
   width: 100%;
   margin-top: 40rpx;
-}
-
-.section {
-  margin-bottom: 28rpx;
 }
 
 .section-btn {
@@ -308,10 +304,10 @@ function goToHome() {
 .code-big {
   display: block;
   margin: 8rpx 0;
-  font-size: 76rpx;
-  font-weight: 600;
-  letter-spacing: 12rpx;
-  color: var(--accent);
+  font-size: 88rpx;
+  font-weight: 200;
+  letter-spacing: 14rpx;
+  color: var(--ink);
 }
 
 .skip-link {

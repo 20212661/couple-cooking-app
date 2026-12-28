@@ -17,6 +17,7 @@ ENV NODE_ENV=production \
 
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY assets ./assets
 COPY package.json ./
 
 # 数据库和上传的图片都在 /data，需要挂载数据卷
