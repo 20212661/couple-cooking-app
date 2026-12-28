@@ -20,16 +20,16 @@ const percent = computed(() => (props.total === 0 ? 0 : Math.round((props.done /
 
 <style scoped>
 .progress-bar {
-  height: 6rpx;
+  height: 16rpx;
   overflow: hidden;
   background-color: var(--line);
-  border-radius: 3rpx;
+  border-radius: 8rpx;
 }
 
 .progress-fill {
   height: 100%;
-  background: var(--progress, var(--ink));
-  border-radius: 3rpx;
+  background: var(--primary);
+  border-radius: 8rpx;
   transition: width 0.4s ease;
 }
 </style>

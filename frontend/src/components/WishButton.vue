@@ -5,7 +5,7 @@
   >
     <image
       class="wish-icon"
-      :src="`/static/icon/${wished ? 'heart-fill' : light ? 'heart-white' : 'heart'}.png`"
+      :src="`/static/icon/${wished ? 'heart-fill' : 'heart'}.png`"
       mode="aspectFit"
     />
     <text
@@ -20,8 +20,6 @@
 <script setup lang="ts">
 defineProps<{
   wished: boolean
-  /** 放在照片上时用白色图标 */
-  light?: boolean
   label?: string
 }>()
 

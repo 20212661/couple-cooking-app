@@ -22,21 +22,33 @@ onLaunch(async (options) => {
  * 页面和组件里不要写死颜色，统一用下面的变量。
  */
 page {
-  /* 黑、白、暖灰为主，照片负责颜色 */
-  --bg: #ffffff;
+  /* 奶黄的底、白色圆角卡片、棕色文字和描边 */
+  --bg: #fff9ea;
   --surface: #ffffff;
-  --fill: #f5f4f0;
-  --line: #e9e7e1;
-  --control: #b9b7af;
-  --ink: #191917;
-  --ink-2: #55544e;
-  --ink-3: #75736b;
-  /* 明黄只做点睛：选中、当前进度、TA的心愿，上面的文字用 --on-primary */
-  --primary: #ffd426;
-  --primary-soft: #fff4c2;
-  --on-primary: #191917;
+  --fill: #fff6de;
+  --line: #f4ead2;
+  --control: #d3bd97;
+  --ink: #4a3526;
+  --ink-2: #6b5542;
+  --ink-3: #806c57;
+  /* 明黄：按钮、选中、进度、「我」；上面的文字用 --on-primary，按钮带 --outline 描边 */
+  --primary: #ffd95e;
+  --primary-soft: #ffefb5;
+  --on-primary: #5c3d1c;
+  --outline: #8f6032;
+  /* 粉红：爱心、「TA」，只用在小面积上 */
+  --love: #f76d6d;
+  --love-soft: #ffe1e1;
+  --on-love: #a63f45;
   --danger: #b3261e;
-  --radius: 16rpx;
+  /* 图标圆底 */
+  --tint-yellow: #fdf0b8;
+  --tint-pink: #ffe1e8;
+  --tint-blue: #dfe7fb;
+  --tint-green: #e0f0dc;
+  --tint-orange: #ffdfcf;
+  --radius: 24rpx;
+  --radius-card: 36rpx;
 
   background-color: var(--bg);
   color: var(--ink);
@@ -44,10 +56,19 @@ page {
 }
 
 /* #ifdef H5 */
+/* 隐藏页面滚动条：它出现和消失时窗口宽度会变，居中的页面会左右跳，底部栏也会对不齐 */
+html {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
 /* 电脑上页面居中显示（宽度见 pages.json 的 maxWidth），两侧用灰色隔开 */
 @media (min-width: 451px) {
   body {
-    background-color: #eceae4;
+    background-color: #f3e8cc;
   }
 
   /* 下拉刷新条默认和窗口一样宽，会撑出横向滚动条 */
@@ -61,7 +82,7 @@ page {
 .ui-page {
   box-sizing: border-box;
   min-height: calc(100vh - var(--window-top) - var(--window-bottom));
-  padding: 24rpx 40rpx calc(64rpx + env(safe-area-inset-bottom));
+  padding: 24rpx 28rpx calc(64rpx + env(safe-area-inset-bottom));
   background-color: var(--bg);
 }
 
@@ -73,8 +94,8 @@ page {
 /* 文字 */
 .ui-h1 {
   display: block;
-  font-size: 52rpx;
-  font-weight: 600;
+  font-size: 44rpx;
+  font-weight: 700;
   line-height: 1.3;
   letter-spacing: 1rpx;
   color: var(--ink);
@@ -82,10 +103,26 @@ page {
 
 .ui-h2 {
   display: block;
-  font-size: 32rpx;
-  font-weight: 600;
+  font-size: 31rpx;
+  font-weight: 700;
   line-height: 1.4;
   color: var(--ink);
+}
+
+/* 标题前面的黄色小竖条，不需要时加 plain */
+.ui-h2::before {
+  display: inline-block;
+  width: 10rpx;
+  height: 30rpx;
+  margin-right: 14rpx;
+  vertical-align: -4rpx;
+  content: '';
+  background-color: var(--primary);
+  border-radius: 5rpx;
+}
+
+.ui-h2.plain::before {
+  display: none;
 }
 
 .ui-hint {
@@ -95,11 +132,13 @@ page {
   color: var(--ink-3);
 }
 
-/* 区块之间用细线分开，不套卡片 */
+/* 白色圆角卡片 */
 .ui-card {
   box-sizing: border-box;
-  padding: 40rpx 0;
-  border-top: 1px solid var(--line);
+  padding: 32rpx 30rpx;
+  margin-bottom: 24rpx;
+  background-color: var(--surface);
+  border-radius: var(--radius-card);
 }
 
 .ui-section > .ui-h2 {
@@ -112,17 +151,17 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 96rpx;
+  height: 92rpx;
   margin: 0;
   padding: 0 40rpx;
   font-size: 29rpx;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 1rpx;
-  color: var(--ink);
-  background: var(--fill);
-  border: none;
-  border-radius: var(--radius);
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 3rpx solid var(--control);
+  border-radius: 48rpx;
 }
 
 .ui-btn::after {
@@ -130,8 +169,9 @@ page {
 }
 
 .ui-btn.primary {
-  color: var(--surface);
-  background: var(--ink);
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--outline);
 }
 
 .ui-btn.grow {
@@ -139,19 +179,19 @@ page {
 }
 
 .ui-btn.disabled {
-  opacity: 0.4;
+  opacity: 0.5;
 }
 
 /* 盖掉原生 button 自带的禁用样式 */
 .ui-btn.ui-btn[disabled] {
-  color: var(--ink);
-  background: var(--fill);
-  opacity: 0.4;
+  color: var(--ink-2);
+  background: var(--surface);
+  opacity: 0.5;
 }
 
 .ui-btn.primary[disabled] {
-  color: var(--surface);
-  background: var(--ink);
+  color: var(--on-primary);
+  background: var(--primary);
 }
 
 /* 固定在底部的操作栏 */
@@ -165,9 +205,10 @@ page {
   display: flex;
   align-items: center;
   gap: 20rpx;
-  padding: 20rpx 40rpx calc(20rpx + env(safe-area-inset-bottom));
+  padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
   background-color: var(--surface);
-  border-top: 1px solid var(--line);
+  border-radius: 36rpx 36rpx 0 0;
+  box-shadow: 0 -6rpx 28rpx rgba(143, 96, 50, 0.08);
 }
 
 /* 从底部弹出的面板 */
@@ -180,7 +221,7 @@ page {
   z-index: 1000;
   display: flex;
   align-items: flex-end;
-  background-color: rgba(25, 25, 23, 0.55);
+  background-color: rgba(74, 53, 38, 0.5);
 }
 
 .ui-sheet {
@@ -188,7 +229,7 @@ page {
   width: 100%;
   padding: 44rpx 40rpx calc(36rpx + env(safe-area-inset-bottom));
   background-color: var(--surface);
-  border-radius: 28rpx 28rpx 0 0;
+  border-radius: 44rpx 44rpx 0 0;
 }
 
 .ui-sheet-header {

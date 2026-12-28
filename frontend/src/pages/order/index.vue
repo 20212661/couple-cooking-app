@@ -5,10 +5,14 @@
         v-if="currentOrder"
         :order="currentOrder"
         :current-user-id="currentUserId"
+        detailed
         @select="goDetail"
       />
-      <template v-else>
-        <text class="ui-h1">{{ loaded ? '下一顿吃什么' : '加载中...' }}</text>
+      <view
+        v-else
+        class="ui-card"
+      >
+        <text class="ui-h2">{{ loaded ? '下一顿吃什么' : '加载中...' }}</text>
         <template v-if="loaded">
           <text class="ui-hint lead">现在没有进行中的订单，挑一套，或者自己去选。</text>
           <view class="sets">
@@ -24,12 +28,12 @@
             <text>去点菜</text>
           </view>
         </template>
-      </template>
+      </view>
     </view>
 
     <view
       v-if="loaded"
-      class="ui-card ui-section"
+      class="history"
     >
       <text class="ui-h2">一起吃过的</text>
       <text
@@ -137,19 +141,23 @@ onPullDownRefresh(async () => {
 
 <style scoped>
 .current {
-  padding-bottom: 48rpx;
+  padding-bottom: 40rpx;
 }
 
 .lead {
-  margin-top: 10rpx;
+  margin-top: 8rpx;
 }
 
 .sets {
-  /* 横向滑动时一直滑到屏幕边缘 */
-  margin: 36rpx -40rpx 44rpx 0;
+  /* 横向滑动时一直滑到卡片边缘 */
+  margin: 28rpx -30rpx 32rpx 0;
 }
 
-.history-row {
-  margin-bottom: 52rpx;
+.history > .ui-h2 {
+  margin: 0 8rpx 20rpx;
+}
+
+.history > .ui-hint {
+  margin: 0 8rpx;
 }
 </style>

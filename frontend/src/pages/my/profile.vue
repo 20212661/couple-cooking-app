@@ -156,12 +156,16 @@ async function handleSave() {
 
 .label {
   display: block;
-  margin-bottom: 12rpx;
+  margin: 0 8rpx 12rpx;
   font-size: 26rpx;
   color: var(--ink-2);
 }
 
 .save-btn {
   margin-top: 48rpx;
+}
+
+.input {
+  background-color: var(--surface);
 }
 </style>

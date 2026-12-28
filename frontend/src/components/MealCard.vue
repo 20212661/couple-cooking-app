@@ -1,33 +1,59 @@
 <template>
   <view
-    class="meal-card"
+    class="ui-card meal-card"
     @tap="emit('select', order.orderId)"
   >
     <view class="meal-main">
+      <IconBubble
+        :name="look.icon"
+        :tint="look.tint"
+      />
       <view class="meal-info">
         <text class="meal-headline">{{ headline }}</text>
-        <text class="meal-dishes">{{ dishSummary(order.items) }}</text>
+        <view class="meal-sub">
+          <text
+            v-if="detailed"
+            class="meal-role"
+          >
+            {{ roleLabel }}
+          </text>
+          <text class="meal-dishes">{{ dishSummary(order.items) }}</text>
+        </view>
       </view>
-      <view class="meal-link">
-        <text>{{ task ? `${task.label} ${task.done}/${task.total}` : roleLabel }} ›</text>
+      <text class="meal-link">{{ task ? `${task.label} ${task.done}/${task.total}` : '去看看' }}</text>
+    </view>
+    <template v-if="detailed">
+      <view
+        v-if="order.items.length"
+        class="meal-photos"
+      >
+        <MealPhotos :images="order.items.map((item) => dishImage(item.dish))" />
       </view>
-    </view>
-    <view class="meal-progress">
-      <OrderStatusBar :status="order.status" />
-    </view>
+      <view class="meal-progress">
+        <OrderStatusBar
+          :status="order.status"
+          :needs-accept="needsAccept(order)"
+        />
+      </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { OrderDetail } from '../api/order'
+import IconBubble from './IconBubble.vue'
+import MealPhotos from './MealPhotos.vue'
 import OrderStatusBar from './OrderStatusBar.vue'
-import { cookingProgress, dishSummary, orderHeadline, shoppingProgress } from '../utils/order'
+import { dishImage } from '../utils/dish'
+import { cookingProgress, dishSummary, needsAccept, orderHeadline, shoppingProgress } from '../utils/order'
 import { roleLabelForUser } from '../utils/role'
 
 const props = defineProps<{
   order: OrderDetail
   currentUserId: number
+  /** 显示角色、菜品照片和每一步的进度；首页只要一行 */
+  detailed?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -43,25 +69,25 @@ const task = computed(() => {
   if (props.order.status === 'cooking') return { label: '做饭', ...cookingProgress(props.order) }
   return null
 })
+
+const LOOKS = {
+  draft: { icon: 'bag', tint: 'yellow' },
+  pending_confirm: { icon: 'bell', tint: 'pink' },
+  waiting_shopping: { icon: 'cart', tint: 'blue' },
+  cooking: { icon: 'pot', tint: 'green' },
+} as const
+const look = computed(() => LOOKS[props.order.status as keyof typeof LOOKS] ?? LOOKS.draft)
 </script>
 
 <style scoped>
 .meal-card {
-  /* 正在进行的这一餐用深色，和其他内容区分开；里面的组件跟着换成浅色文字 */
-  --ink: #ffffff;
-  --ink-2: rgba(255, 255, 255, 0.78);
-  --ink-3: rgba(255, 255, 255, 0.62);
-  --line: rgba(255, 255, 255, 0.2);
-
-  padding: 32rpx;
-  background-color: #191917;
-  border-radius: var(--radius);
+  margin-bottom: 0;
 }
 
 .meal-main {
   display: flex;
   align-items: center;
-  gap: 24rpx;
+  gap: 20rpx;
 }
 
 .meal-info {
@@ -69,33 +95,53 @@ const task = computed(() => {
   min-width: 0;
 }
 
-.meal-headline,
-.meal-dishes {
+.meal-headline {
   display: block;
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.meal-sub {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  color: var(--ink-3);
+}
+
+.meal-role {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--on-primary);
+}
+
+.meal-dishes {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.meal-headline {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.meal-dishes {
-  margin-top: 6rpx;
-  font-size: 24rpx;
-  color: var(--ink-3);
-}
-
 .meal-link {
   flex-shrink: 0;
-  font-size: 24rpx;
-  color: var(--primary);
+  padding: 0 22rpx;
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 50rpx;
+  color: var(--on-primary);
+  background-color: var(--primary-soft);
+  border-radius: 26rpx;
+}
+
+.meal-photos {
+  height: 340rpx;
+  margin-top: 28rpx;
 }
 
 .meal-progress {
-  margin-top: 28rpx;
+  margin-top: 32rpx;
 }
 </style>

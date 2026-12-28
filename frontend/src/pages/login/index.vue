@@ -109,73 +109,64 @@ function navigateAfterLogin() {
 
 <style scoped>
 .login-page {
-  position: relative;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   min-height: 100vh;
-  overflow: hidden;
-  background-color: #191917;
+  padding: 0 0 calc(60rpx + env(safe-area-inset-bottom));
+  background-color: var(--bg);
 }
 
 .cover {
-  position: absolute;
-  top: 0;
-  left: 0;
+  flex-shrink: 0;
   width: 100%;
-  height: 100%;
+  height: 54vh;
+  border-radius: 0 0 80rpx 80rpx;
 }
 
 .login-body {
-  position: relative;
-  padding: 360rpx 56rpx calc(88rpx + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(20, 18, 14, 0) 0, rgba(20, 18, 14, 0.86) 62%, rgba(20, 18, 14, 0.94) 100%);
+  padding: 52rpx 56rpx 0;
 }
 
 .login-header {
-  margin-bottom: 56rpx;
+  margin-bottom: 44rpx;
+  text-align: center;
 }
 
 .app-title {
   display: block;
-  font-size: 76rpx;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: 6rpx;
-  color: #ffffff;
+  font-size: 60rpx;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 4rpx;
+  color: var(--ink);
 }
 
 .app-subtitle {
   display: block;
-  margin-top: 16rpx;
+  margin-top: 10rpx;
   font-size: 28rpx;
-  line-height: 1.7;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--ink-2);
 }
 
 .login-body .btn-wechat {
   width: 100%;
-  color: var(--on-primary);
-  background: var(--primary);
 }
 
 .dev-section {
-  margin-top: 48rpx;
-}
-
-.dev-section .ui-hint {
-  color: rgba(255, 255, 255, 0.6);
+  margin-top: 32rpx;
 }
 
 .dev-input-row {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  margin-top: 12rpx;
+  margin-top: 8rpx;
 }
 
 .dev-input {
   flex: 1;
+  background-color: var(--surface);
 }
 
 .btn-dev {
@@ -187,8 +178,9 @@ function navigateAfterLogin() {
 
 .error-msg {
   display: block;
-  margin-top: 28rpx;
+  margin-top: 24rpx;
   font-size: 26rpx;
-  color: #ffb4a8;
+  text-align: center;
+  color: var(--danger);
 }
 </style>

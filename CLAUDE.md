@@ -2,7 +2,7 @@
 
 ## 项目概述
 
-情侣专属做饭协作小程序。两位伴侣在同一个空间中，一人点餐、一人做饭（或一起做）。核心流程：选菜 → 下单 → 确认 → 买食材 → 做饭 → 完成。支持本餐角色模式切换（我点TA做、TA点我做、一起做、自己做自己吃）。
+情侣专属做饭协作小程序。两位伴侣在同一个空间中，一人点餐、一人做饭（或一起做）。核心流程：选菜 → 下单 → 确认 → 买食材 → 做饭 → 完成。下单时只问「这顿谁下厨」：TA来做、我来做、一起做，另有不常用的「只有我自己吃」。
 
 ## 技术栈
 
@@ -104,7 +104,8 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 
 - 后端控制器用 `throw new HttpError(status, message)` 返回业务错误，由全局 `errorHandler` 统一格式化；成功用 `sendData`
 - 微信 `wx.request` 不支持 PATCH：更新类接口需要同时注册 PUT，前端统一用 PUT
-- `orders.role_mode` 以订单创建者的视角存储，前端展示必须经过 `utils/role.ts` 换算成当前用户视角
+- `orders.role_mode` 以订单创建者的视角存储，前端展示必须经过 `utils/role.ts` 换算成当前用户视角，分工的文案也都集中在这里，选择用 `CookPicker.vue`
+- 只有交给另一半做时才需要接单（`pending_confirm`）；提交的人自己做或一起做，提交后直接进入 `waiting_shopping`。等接单时换人做，对方同意就不用再接单
 - 服务端时间是 UTC 的 `YYYY-MM-DD HH:MM:SS`，iOS 无法直接解析，前端统一用 `utils/time.ts`
 - 组件自定义事件不要命名为 `tap`，小程序中会与原生 tap 重复触发
 - 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`；照片在 `backend/assets/dishes/`，由 `/photos` 提供。增加默认菜品后，要在 `migrate.ts` 的 `DATA_MIGRATIONS` 末尾再加一条补齐任务，已有的空间才会有
@@ -113,13 +114,14 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 不再使用的图片由 `deleteUnusedImages` 每天清理；新增存放图片地址的字段时，必须同时加到它的查询里，否则图片会被误删
 - 需要及时看到另一半操作的页面用 `utils/polling.ts` 的 `usePolling` 定时刷新，只在页面可见时请求
 - 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`
-- 布局参考外卖点餐（左分类、右菜品、底部购物车），视觉走克制的高级感：白底、墨黑、暖灰，大幅特写照片负责颜色。明黄（`--primary`，配深色文字）只做点睛，用于加号、选中、当前进度和「我」；主按钮和「TA」用墨黑。区块用细线和留白分开，不套阴影卡片、不用渐变底色；大号数字用细字重。设计变量和共用的 `ui-*` 类在 `frontend/src/App.vue`，页面里不要写死颜色
-- 网页版在电脑上居中显示，最宽 450px（`pages.json` 的 `maxWidth`）；固定定位的元素左右要用 `var(--window-left)` / `var(--window-right)`，不要写 0
+- 布局参考外卖点餐（左分类、右菜品、底部购物车），视觉参考情侣应用「心动日常」的温暖可爱：奶黄底、白色圆角卡片、棕色文字和描边、明黄按钮。粉红（`--love`）只用在爱心、小标签和「TA」上，不要大面积用；不用黑底和大面积渐变。不要照搬它的插画和人物。设计变量和共用的 `ui-*` 类在 `frontend/src/App.vue`，页面里不要写死颜色
+- 网页版在电脑上居中显示，最宽 450px（`pages.json` 的 `maxWidth`）；固定定位的元素左右要用 `var(--window-left)` / `var(--window-right)`，不要写 0；网页版隐藏了页面滚动条，否则它出现时底部栏会和页面错开（测试时浏览器要加 `ignoreDefaultArgs: ['--hide-scrollbars']` 才看得到）
 - 已选未下单的菜存在 `stores/cart.ts`（仅本机），正在进行的这一餐存在 `stores/meal.ts`；对方已有草稿时，下单会合并进同一餐
 - 菜品图统一用 `utils/dish.ts` 的 `dishImage`，没有照片时用占位图。默认照片都裁成特写并统一过曝光和色调，新增时要保持一致；来源和许可见 `frontend/THIRD_PARTY.md`，换照片时要同步改 `PHOTO_CREDITS`
-- 图标统一用 Phosphor 的单色线条图标，不用 emoji、3D 图标和拼贴插画；能用文字说清楚的地方不加图标
+- 图标统一用 Phosphor 的双色图标，改成棕色描边（`#6b4522`）加黄色填充（`#ffd45c`），放在淡彩圆底上时用 `IconBubble.vue`；不用 emoji、3D 图标和拼贴插画
+- 首页只放点菜和当前这一餐，保持清爽；两个人的头像、名字、在一起的天数、绑定和个人资料都放在「我的」页
 - 组件样式的状态类要写成 `.status-step.current .step-line` 这种带组件根类的形式，只写 `.current` 会被外层页面的同名类影响
-- 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 图标是 81x81 的 PNG，改颜色时要和 `pages.json` 一起改
+- 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 图标是 81x81 的 PNG，未选中用线条、选中用双色，改颜色时要和 `pages.json` 一起改
 - 买菜清单和做饭步骤用 `assignee_user_id` 记录负责的人（NULL 为没人认领），`assigned_by_user_id` 记录是谁分的；自己负责的和自己派出去的可以改，对方自己认领的不能改。分工不限制另一半勾选。前端统一用 `ClaimTag.vue` 和 `AssignRest.vue`
 - 微信转发统一用 `ShareButton.vue`，所在页面要写 `onShareAppMessage`，卡片内容在 `utils/share.ts`；网页版改为复制链接。邀请卡片带 `?invite=邀请码`，由 `userStore.rememberInvite` 记下，登录后仍然有效
 - 「想吃」存在 `dish_wishes`，两个人各自标记，这道菜吃过后自动清掉；首页推荐的先后顺序和搭配见 `utils/suggest.ts`，每天换一批

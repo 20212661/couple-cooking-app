@@ -14,20 +14,24 @@
     </view>
 
     <template v-else>
-      <view class="ui-card first">
-        <text class="ui-h2">这餐谁来做</text>
+      <!-- 另一半还没加入时只能自己做，不用选 -->
+      <view
+        v-if="userStore.partner"
+        class="ui-card"
+      >
+        <text class="ui-h2">这顿谁下厨</text>
         <!-- 这一餐已经有人开始选菜，分工沿用原来的 -->
         <text
           v-if="meal.draft"
-          class="ui-hint"
+          class="ui-hint draft-role"
         >
-          {{ roleLabelForUser(meal.draft, userStore.profile?.userId ?? 0) }}，提交前可以在订单里切换
+          {{ roleLabelForUser(meal.draft, currentUserId) }}，想换人可以在订单里改
         </text>
         <view
           v-else
-          class="modes"
+          class="picker"
         >
-          <RoleModeSelector v-model="roleMode" />
+          <CookPicker v-model="roleMode" />
         </view>
       </view>
 
@@ -73,7 +77,7 @@
       <view class="ui-bar">
         <!-- 先不提交，另一半可以接着加菜 -->
         <view
-          v-if="userStore.partner"
+          v-if="userStore.partner && activeMode !== SOLO_MODE"
           class="ui-btn grow"
           :class="{ disabled: submitting }"
           @tap="placeOrder(false)"
@@ -85,7 +89,7 @@
           :class="{ disabled: submitting }"
           @tap="placeOrder(true)"
         >
-          <text>{{ submitting ? '提交中...' : '提交订单' }}</text>
+          <text>{{ submitting ? '提交中...' : cookChoice(activeMode)?.action }}</text>
         </view>
       </view>
     </template>
@@ -93,18 +97,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
+import CookPicker from '../../components/CookPicker.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import QuantityStepper from '../../components/QuantityStepper.vue'
-import RoleModeSelector from '../../components/RoleModeSelector.vue'
 import { createOrder, submitOrder, updateOrderItems } from '../../api/order'
 import { useCartStore } from '../../stores/cart'
 import { useMealStore } from '../../stores/meal'
 import { useUserStore } from '../../stores/user'
 import { dishImage } from '../../utils/dish'
 import { dishSummary } from '../../utils/order'
-import { roleLabelForUser } from '../../utils/role'
+import {
+  SOLO_MODE,
+  cookChoice,
+  lastCookChoice,
+  rememberCookChoice,
+  roleLabelForUser,
+  roleModeForUser,
+} from '../../utils/role'
 
 const userStore = useUserStore()
 const cart = useCartStore()
@@ -112,6 +123,10 @@ const meal = useMealStore()
 
 const roleMode = ref('')
 const submitting = ref(false)
+
+const currentUserId = computed(() => userStore.profile?.userId ?? 0)
+/** 这一餐实际的分工：已有草稿时沿用草稿的 */
+const activeMode = computed(() => (meal.draft ? roleModeForUser(meal.draft, currentUserId.value) : roleMode.value))
 
 /** 保存已选的菜：另一半已经开始选菜时加进同一餐，否则新建订单 */
 async function saveItems() {
@@ -122,7 +137,11 @@ async function saveItems() {
     quantity,
     notes: notes.trim(),
   }))
-  if (!meal.draft) return createOrder({ role_mode: roleMode.value, items })
+  if (!meal.draft) {
+    const created = await createOrder({ role_mode: roleMode.value, items })
+    if (created.success) rememberCookChoice(currentUserId.value, roleMode.value)
+    return created
+  }
 
   const existing = meal.draft.items.map((i) => ({ dish_id: i.dishId, quantity: i.quantity, notes: i.notes }))
   // 同一道菜由服务端合并数量
@@ -170,9 +189,9 @@ function goMenu() {
   uni.switchTab({ url: '/pages/index/index' })
 }
 
-/** 有另一半时默认「我点TA做」 */
+/** 有另一半时默认上次选的，否则自己做自己吃 */
 async function applyDefaultMode() {
-  const defaultMode = () => (userStore.partner ? 'self_order_partner_cook' : 'self_order_self_cook')
+  const defaultMode = () => (userStore.partner ? lastCookChoice(currentUserId.value) : SOLO_MODE)
   const initial = defaultMode()
   roleMode.value = initial
   if (userStore.partner) return
@@ -186,7 +205,6 @@ async function applyDefaultMode() {
 }
 
 onLoad(() => {
-  // 另一半还没加入时，默认自己做自己吃
   applyDefaultMode()
 })
 
@@ -200,13 +218,12 @@ onShow(() => {
   padding: 120rpx 80rpx 0;
 }
 
-.first {
-  padding-top: 24rpx;
-  border-top: none;
+.picker {
+  margin-top: 24rpx;
 }
 
-.modes {
-  margin-top: 20rpx;
+.draft-role {
+  margin-top: 10rpx;
 }
 
 .review-item {
@@ -242,7 +259,7 @@ onShow(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 

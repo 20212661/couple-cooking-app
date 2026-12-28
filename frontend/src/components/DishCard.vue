@@ -73,8 +73,8 @@ const partnerWished = computed(() => !!props.dish.wishedBy?.some((id) => id !== 
 
 .dish-thumb {
   flex-shrink: 0;
-  width: 200rpx;
-  height: 200rpx;
+  width: 180rpx;
+  height: 180rpx;
   background-color: var(--fill);
   border-radius: var(--radius);
 }
@@ -102,8 +102,8 @@ const partnerWished = computed(() => !!props.dish.wishedBy?.some((id) => id !== 
 .dish-name {
   flex: 1;
   min-width: 0;
-  font-size: 31rpx;
-  font-weight: 600;
+  font-size: 30rpx;
+  font-weight: 700;
   line-height: 1.4;
   color: var(--ink);
 }
@@ -117,12 +117,12 @@ const partnerWished = computed(() => !!props.dish.wishedBy?.some((id) => id !== 
 .dish-wish {
   align-self: flex-start;
   padding: 0 12rpx;
-  margin-top: 10rpx;
+  margin-top: 6rpx;
   font-size: 20rpx;
   line-height: 34rpx;
-  color: var(--on-primary);
-  background-color: var(--primary);
-  border-radius: 6rpx;
+  color: var(--on-love);
+  background-color: var(--love-soft);
+  border-radius: 17rpx;
 }
 
 .dish-bottom {

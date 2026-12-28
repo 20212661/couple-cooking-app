@@ -250,7 +250,7 @@ function goToHome() {
 
 <style scoped>
 .header {
-  margin: 24rpx 0 48rpx;
+  margin: 20rpx 12rpx 32rpx;
 }
 
 .header .ui-hint {
@@ -271,7 +271,7 @@ function goToHome() {
 .partner-name {
   display: block;
   font-size: 34rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -304,10 +304,10 @@ function goToHome() {
 .code-big {
   display: block;
   margin: 8rpx 0;
-  font-size: 88rpx;
-  font-weight: 200;
-  letter-spacing: 14rpx;
-  color: var(--ink);
+  font-size: 76rpx;
+  font-weight: 700;
+  letter-spacing: 12rpx;
+  color: var(--on-primary);
 }
 
 .skip-link {

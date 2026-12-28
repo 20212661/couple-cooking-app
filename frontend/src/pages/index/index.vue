@@ -4,11 +4,7 @@
     :style="{ paddingTop: statusBarHeight + 'px' }"
   >
     <view class="header">
-      <view class="header-names">
-        <CoupleAvatars />
-        <text class="kitchen-name">{{ kitchenName }}</text>
-      </view>
-      <text class="header-title">今天吃什么呀</text>
+      <text class="header-title">{{ meal.currentOrder ? '这顿正在准备中' : '今天吃什么呀' }}</text>
     </view>
 
     <!-- 正在进行的这一餐 -->
@@ -36,12 +32,22 @@
           :class="{ active: index === activeSection }"
           @tap="goSection(index)"
         >
+          <image
+            class="tab-icon"
+            :src="`/static/icon/cat-${section.icon}.png`"
+            mode="aspectFit"
+          />
           <text>{{ section.name }}</text>
         </view>
         <view
           class="add-dish"
           @tap="goAddDish"
         >
+          <image
+            class="tab-icon"
+            src="/static/icon/cat-add.png"
+            mode="aspectFit"
+          />
           <text>加菜</text>
         </view>
       </scroll-view>
@@ -116,7 +122,6 @@ import { onShow } from '@dcloudio/uni-app'
 import { getDishes, setDishWish } from '../../api/dish'
 import type { DishItem } from '../../api/dish'
 import CartBar from '../../components/CartBar.vue'
-import CoupleAvatars from '../../components/CoupleAvatars.vue'
 import DishCard from '../../components/DishCard.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import MealCard from '../../components/MealCard.vue'
@@ -141,21 +146,19 @@ const refreshing = ref(false)
 const emptyText = ref('')
 
 const currentUserId = computed(() => userStore.profile?.userId ?? 0)
-const kitchenName = computed(() =>
-  userStore.partner ? `${userStore.myName} 和 ${userStore.partnerName} 的小厨房` : `${userStore.myName}的小厨房`
-)
 
 const suggestions = computed(() => suggestDishes(dishes.value, currentUserId.value))
 const mealSets = computed(() => suggestMealSets(dishes.value))
 
 /** 第一栏是推荐，不是菜品分类 */
 const TODAY = '今日'
+const CATEGORY_ICONS: Record<string, string> = { 荤菜: 'meat', 素菜: 'vegetable', 汤: 'soup', 主食: 'staple' }
 
 /** 推荐 + 按分类分组，没有菜的分类不显示 */
 const sections = computed(() => [
-  ...(suggestions.value.length ? [{ name: TODAY, dishes: [] as DishItem[] }] : []),
+  ...(suggestions.value.length ? [{ name: TODAY, icon: 'today', dishes: [] as DishItem[] }] : []),
   ...DISH_CATEGORIES
-    .map((name) => ({ name, dishes: dishes.value.filter((d) => d.category === name) }))
+    .map((name) => ({ name, icon: CATEGORY_ICONS[name], dishes: dishes.value.filter((d) => d.category === name) }))
     .filter((s) => s.dishes.length > 0),
 ])
 
@@ -298,41 +301,20 @@ onShow(() => {
 }
 
 .header {
-  padding: 28rpx 40rpx 32rpx;
-}
-
-.header-names {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  /* #ifdef MP-WEIXIN */
-  /* 让出右上角的胶囊按钮 */
-  padding-right: 200rpx;
-  /* #endif */
-}
-
-.kitchen-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 25rpx;
-  color: var(--ink-2);
+  /* 高度和右上角的胶囊按钮一致 */
+  padding: 20rpx 32rpx 24rpx;
 }
 
 .header-title {
   display: block;
-  margin-top: 24rpx;
-  font-size: 56rpx;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: 2rpx;
+  font-size: 42rpx;
+  font-weight: 700;
+  line-height: 1.35;
   color: var(--ink);
 }
 
 .current-meal {
-  padding: 0 40rpx 28rpx;
+  padding: 0 24rpx 24rpx;
 }
 
 .menu {
@@ -344,73 +326,60 @@ onShow(() => {
 
 .sidebar {
   flex-shrink: 0;
-  width: 148rpx;
+  width: 144rpx;
   height: 100%;
 }
 
 .tab-item,
 .add-dish {
   box-sizing: border-box;
-  padding: 26rpx 0 26rpx 40rpx;
-  font-size: 27rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  width: 112rpx;
+  padding: 14rpx 0 12rpx;
+  margin: 0 auto 10rpx;
+  font-size: 24rpx;
   color: var(--ink-3);
+  border-radius: 28rpx;
 }
 
 .tab-item.active {
-  position: relative;
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 700;
+  color: var(--on-primary);
+  background-color: var(--primary-soft);
 }
 
-/* 选中的分类前面一道短线 */
-.tab-item.active::before {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 24rpx;
-  height: 4rpx;
-  margin-top: -2rpx;
-  content: '';
-  background-color: var(--primary);
+.tab-icon {
+  width: 48rpx;
+  height: 48rpx;
 }
 
-.add-dish {
-  position: relative;
-  margin-top: 26rpx;
-  color: var(--ink-2);
-}
-
-.add-dish::before {
-  position: absolute;
-  top: 0;
-  left: 40rpx;
-  width: 40rpx;
-  height: 1px;
-  content: '';
-  background-color: var(--line);
-}
-
+/* 菜单放在一整块白色面板里 */
 .dish-scroll {
   box-sizing: border-box;
   flex: 1;
   width: 0;
   height: 100%;
-  padding: 0 40rpx 0 12rpx;
+  padding: 0 24rpx;
+  background-color: var(--surface);
+  border-radius: 40rpx 0 0 0;
 }
 
 .dish-section {
-  padding-bottom: 32rpx;
+  padding: 24rpx 0 8rpx;
 }
 
 .section-name {
   display: block;
-  padding: 8rpx 0 4rpx;
-  font-size: 25rpx;
-  color: var(--ink-3);
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .sets-name {
-  padding: 40rpx 0 20rpx;
+  padding: 32rpx 0 18rpx;
 }
 
 /* 避开底部的购物车 */

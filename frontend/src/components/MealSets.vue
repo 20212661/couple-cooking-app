@@ -52,11 +52,11 @@ const emit = defineEmits<{
 
 .set {
   flex-shrink: 0;
-  width: 440rpx;
+  width: 400rpx;
 }
 
 .set-photos {
-  height: 264rpx;
+  height: 240rpx;
 }
 
 .set-title,
@@ -70,7 +70,7 @@ const emit = defineEmits<{
 .set-title {
   margin-top: 18rpx;
   font-size: 29rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -86,8 +86,9 @@ const emit = defineEmits<{
   margin-top: 16rpx;
   font-size: 24rpx;
   line-height: 54rpx;
-  color: var(--ink);
-  border: 1px solid var(--ink);
+  font-weight: 600;
+  color: var(--on-primary);
+  background-color: var(--primary-soft);
   border-radius: 28rpx;
 }
 </style>

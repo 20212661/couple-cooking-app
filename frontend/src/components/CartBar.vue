@@ -154,10 +154,12 @@ function handleButton() {
   z-index: 20;
   display: flex;
   align-items: center;
-  height: 104rpx;
-  background-color: var(--ink);
-  border-radius: 24rpx;
-  box-shadow: 0 16rpx 40rpx rgba(25, 25, 23, 0.18);
+  box-sizing: border-box;
+  height: 108rpx;
+  background-color: var(--surface);
+  border: 3rpx solid var(--primary);
+  border-radius: 54rpx;
+  box-shadow: 0 12rpx 32rpx rgba(143, 96, 50, 0.16);
 }
 
 .cart-bar.above-tab-bar {
@@ -167,9 +169,9 @@ function handleButton() {
 .cart-icon {
   position: relative;
   flex-shrink: 0;
-  width: 48rpx;
-  height: 48rpx;
-  margin: 0 16rpx 0 32rpx;
+  width: 56rpx;
+  height: 56rpx;
+  margin: 0 14rpx 0 32rpx;
 }
 
 .cart-image {
@@ -189,8 +191,8 @@ function handleButton() {
   font-weight: 600;
   line-height: 36rpx;
   text-align: center;
-  color: var(--on-primary);
-  background-color: var(--primary);
+  color: #ffffff;
+  background-color: var(--love);
   border-radius: 18rpx;
 }
 
@@ -210,14 +212,14 @@ function handleButton() {
 
 .cart-title {
   font-size: 27rpx;
-  font-weight: 600;
-  color: #ffffff;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .cart-hint {
   margin-top: 2rpx;
   font-size: 21rpx;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--ink-3);
 }
 
 .cart-btn {
@@ -229,12 +231,14 @@ function handleButton() {
   line-height: 76rpx;
   color: var(--on-primary);
   background: var(--primary);
-  border-radius: 16rpx;
+  border: 3rpx solid var(--outline);
+  border-radius: 42rpx;
 }
 
 .cart-btn.disabled {
-  color: rgba(255, 255, 255, 0.6);
-  background: rgba(255, 255, 255, 0.12);
+  color: var(--ink-3);
+  background: var(--fill);
+  border-color: var(--line);
 }
 
 .cart-list {
@@ -253,7 +257,7 @@ function handleButton() {
   flex-shrink: 0;
   width: 92rpx;
   height: 92rpx;
-  border-radius: 12rpx;
+  border-radius: 20rpx;
 }
 
 .cart-name {

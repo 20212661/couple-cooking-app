@@ -14,13 +14,19 @@ export function canUserCook(order: OrderDetail, userId: number): boolean {
   return order.cookUserId === null || order.cookUserId === userId
 }
 
+/** 这一餐是否要等另一半接单：创建的人自己做或一起做时直接开始 */
+export function needsAccept(order: OrderDetail): boolean {
+  if (order.status === 'pending_confirm') return true
+  return order.cookUserId !== null && order.cookUserId !== order.creatorUserId
+}
+
 /** 当前状态的一句话说明，以当前用户的视角描述 */
 export function orderHeadline(order: OrderDetail, userId: number): string {
   const canCook = canUserCook(order, userId)
   const map: Record<string, string> = {
     'draft': '正在选菜中，选好就提交',
-    'pending_confirm': canCook ? '等你确认接单' : '已提交，等TA接单',
-    'waiting_shopping': canCook ? '已确认！快去买菜吧' : 'TA接单了，正在买菜',
+    'pending_confirm': canCook ? '等你接单' : '已提交，等TA接单',
+    'waiting_shopping': canCook ? '可以去买菜啦' : 'TA正在准备买菜',
     'cooking': canCook ? '开始做饭啦，跟着步骤来' : 'TA正在做饭，等着开饭吧',
     'completed': '这餐完成啦，好吃！',
     'cancelled': '订单已取消',

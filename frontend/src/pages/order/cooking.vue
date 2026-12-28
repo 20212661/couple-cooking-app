@@ -21,8 +21,12 @@
     </view>
 
     <template v-else>
-      <view class="progress">
+      <view class="ui-card">
         <view class="progress-header">
+          <IconBubble
+            name="pot"
+            tint="green"
+          />
           <text class="ui-h1">{{ doneText || '做饭步骤' }}</text>
           <text class="progress-count">{{ progress.completed }}/{{ progress.total }}</text>
         </view>
@@ -43,7 +47,7 @@
             :src="dishImage(dish)"
             mode="aspectFill"
           />
-          <text class="ui-h2 dish-title">{{ dish.dishName }}</text>
+          <text class="ui-h2 plain dish-title">{{ dish.dishName }}</text>
           <text class="ui-hint">{{ dish.steps.filter((s) => s.checked).length }}/{{ dish.steps.length }}</text>
         </view>
         <CookingStepItem
@@ -91,6 +95,7 @@ import type { Assignee } from '../../api/shopping'
 import { completeOrder } from '../../api/order'
 import AssignRest from '../../components/AssignRest.vue'
 import CookingStepItem from '../../components/CookingStepItem.vue'
+import IconBubble from '../../components/IconBubble.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
 import { useUserStore } from '../../stores/user'
@@ -259,15 +264,11 @@ async function handleComplete() {
 </script>
 
 <style scoped>
-.progress {
-  padding: 24rpx 0 44rpx;
-}
-
 .progress-header {
   display: flex;
-  align-items: baseline;
-  gap: 24rpx;
-  margin-bottom: 28rpx;
+  align-items: center;
+  gap: 18rpx;
+  margin-bottom: 24rpx;
 }
 
 .progress-header .ui-h1 {
@@ -275,8 +276,8 @@ async function handleComplete() {
 }
 
 .progress-count {
-  font-size: 52rpx;
-  font-weight: 200;
+  font-size: 38rpx;
+  font-weight: 700;
   line-height: 1;
   color: var(--ink);
 }

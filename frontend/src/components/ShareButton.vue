@@ -47,15 +47,16 @@ function copyLink() {
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 96rpx;
+  height: 92rpx;
   padding: 0 40rpx;
   margin: 0;
   font-size: 29rpx;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
-  color: var(--surface);
-  background: var(--ink);
-  border-radius: var(--radius);
+  color: var(--on-primary);
+  background: var(--primary);
+  border: 3rpx solid var(--outline);
+  border-radius: 48rpx;
 }
 
 .share-btn::after {
@@ -67,8 +68,6 @@ function copyLink() {
   height: 60rpx;
   padding: 0 26rpx;
   font-size: 25rpx;
-  color: var(--on-primary);
-  background: var(--primary);
   border-radius: 30rpx;
 }
 </style>

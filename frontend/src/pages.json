@@ -17,7 +17,7 @@
     {
       "path": "pages/my/index",
       "style": {
-        "navigationBarTitleText": "我们",
+        "navigationBarTitleText": "我的",
         "navigationStyle": "custom"
       }
     },
@@ -37,7 +37,7 @@
     {
       "path": "pages/couple/index",
       "style": {
-        "navigationBarTitleText": "两个人的空间"
+        "navigationBarTitleText": "情侣空间"
       }
     },
     {
@@ -81,15 +81,15 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "情侣做饭",
-    "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#ffffff",
+    "navigationBarBackgroundColor": "#fff9ea",
+    "backgroundColor": "#fff9ea",
     "maxWidth": 450,
     "rpxCalcMaxDeviceWidth": 450,
     "rpxCalcBaseDeviceWidth": 420
   },
   "tabBar": {
-    "color": "#75736b",
-    "selectedColor": "#191917",
+    "color": "#806c57",
+    "selectedColor": "#5c3d1c",
     "borderStyle": "white",
     "backgroundColor": "#ffffff",
     "list": [
@@ -107,7 +107,7 @@
       },
       {
         "pagePath": "pages/my/index",
-        "text": "我们",
+        "text": "我的",
         "iconPath": "static/tabbar/my.png",
         "selectedIconPath": "static/tabbar/my-active.png"
       }

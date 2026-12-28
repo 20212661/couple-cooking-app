@@ -52,17 +52,19 @@ const emit = defineEmits<{
 }
 
 .minus {
-  border: 1px solid var(--control);
+  border: 3rpx solid var(--control);
 }
 
 .plus {
+  color: var(--on-primary);
   background-color: var(--primary);
+  border: 3rpx solid var(--outline);
 }
 
 .qty-value {
   min-width: 56rpx;
   font-size: 28rpx;
-  font-weight: 500;
+  font-weight: 700;
   text-align: center;
   color: var(--ink);
 }
