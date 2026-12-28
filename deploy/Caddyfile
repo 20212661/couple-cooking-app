@@ -1,0 +1,8 @@
+{$DOMAIN} {
+	encode gzip
+	# 后端限制图片 5MB，这里稍大一些，让后端返回准确的提示
+	request_body {
+		max_size 8MB
+	}
+	reverse_proxy backend:3000
+}

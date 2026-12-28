@@ -22,6 +22,8 @@ export interface ShoppingItem {
   name: string
   checked: boolean
   createdAt: string
+  /** 认领的人，null 表示还没有人认领 */
+  assigneeUserId: number | null
 }
 
 export interface CookingStep {
@@ -31,6 +33,8 @@ export interface CookingStep {
   description: string
   checked: boolean
   checkedAt: string | null
+  /** 认领的人，null 表示还没有人认领 */
+  assigneeUserId: number | null
 }
 
 export interface PendingRoleSwitchRequest {
@@ -60,8 +64,14 @@ export interface OrderDetail {
   pendingRoleSwitchRequest: PendingRoleSwitchRequest | null
 }
 
-/** POST /api/orders — 创建新订单 */
-export function createOrder(data: { role_mode: string; diner_user_id?: number; cook_user_id?: number }) {
+export interface OrderItemInput {
+  dish_id: number
+  quantity: number
+  notes?: string
+}
+
+/** POST /api/orders — 创建新订单，可同时带上菜品；点餐者和做饭者由服务端根据 role_mode 推导 */
+export function createOrder(data: { role_mode: string; items?: OrderItemInput[] }) {
   return request<OrderDetail>({
     url: '/orders',
     method: 'POST',
@@ -78,6 +88,8 @@ export function getCurrentOrder() {
 
 export interface OrderHistoryItem {
   orderId: number
+  dinerUserId: number | null
+  cookUserId: number | null
   roleMode: string
   status: string
   createdAt: string
@@ -99,8 +111,8 @@ export function getOrderById(id: number) {
   })
 }
 
-/** PATCH /api/orders/:id/items — 更新订单菜品 */
-export function updateOrderItems(id: number, items: { dish_id: number; quantity: number; notes?: string }[]) {
+/** PUT /api/orders/:id/items — 更新订单菜品 */
+export function updateOrderItems(id: number, items: OrderItemInput[]) {
   return request<OrderDetail>({
     url: `/orders/${id}/items`,
     method: 'PUT',
@@ -140,8 +152,16 @@ export function completeOrder(id: number) {
   })
 }
 
-/** POST /api/orders/:id/role-switch/request — 发起角色切换请求 */
-export function requestRoleSwitch(orderId: number, data: { requested_role_mode: string; to_user_id: number }) {
+/** POST /api/orders/:id/cancel — 取消进行中的订单 */
+export function cancelOrder(id: number) {
+  return request<OrderDetail>({
+    url: `/orders/${id}/cancel`,
+    method: 'POST',
+  })
+}
+
+/** POST /api/orders/:id/role-switch/request — 发起角色切换请求，由另一半确认 */
+export function requestRoleSwitch(orderId: number, data: { requested_role_mode: string }) {
   return request<{
     requestId: number
     orderId: number
@@ -158,19 +178,17 @@ export function requestRoleSwitch(orderId: number, data: { requested_role_mode: 
 }
 
 /** POST /api/orders/:id/role-switch/confirm — 确认角色切换 */
-export function confirmRoleSwitch(orderId: number, requestId: number) {
+export function confirmRoleSwitch(orderId: number) {
   return request<{ requestId: number; status: string; order: OrderDetail }>({
     url: `/orders/${orderId}/role-switch/confirm`,
     method: 'POST',
-    data: { request_id: requestId },
   })
 }
 
 /** POST /api/orders/:id/role-switch/reject — 拒绝角色切换 */
-export function rejectRoleSwitch(orderId: number, requestId: number) {
+export function rejectRoleSwitch(orderId: number) {
   return request<{ requestId: number; status: string; order: OrderDetail }>({
     url: `/orders/${orderId}/role-switch/reject`,
     method: 'POST',
-    data: { request_id: requestId },
   })
 }

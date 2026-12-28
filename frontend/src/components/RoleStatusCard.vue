@@ -1,24 +1,19 @@
 <template>
   <view class="role-status-card">
-    <view class="role-section">
-      <text class="role-label">点餐者</text>
-      <view class="role-user">
-        <view class="avatar-wrap">
-          <text class="avatar-text">{{ dinerInitial }}</text>
-        </view>
-        <text class="user-name">{{ dinerName }}</text>
-      </view>
-    </view>
-    <view class="role-divider">
-      <text class="divider-icon">{{ modeIcon }}</text>
-    </view>
-    <view class="role-section">
-      <text class="role-label">做饭者</text>
-      <view class="role-user">
-        <view class="avatar-wrap cook">
-          <text class="avatar-text">{{ cookInitial }}</text>
-        </view>
-        <text class="user-name">{{ cookName }}</text>
+    <view
+      v-for="person in people"
+      :key="person.userId"
+      class="person"
+    >
+      <UserAvatar
+        size="small"
+        :url="person.avatar"
+        :name="person.name"
+        :tone="person.userId === currentUserId ? 'me' : 'partner'"
+      />
+      <view class="person-info">
+        <text class="person-duty">{{ person.duty }}</text>
+        <text class="person-name">{{ person.name }}</text>
       </view>
     </view>
   </view>
@@ -26,119 +21,73 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import UserAvatar from './UserAvatar.vue'
 
 const props = defineProps<{
-  roleMode: string
   dinerUserId: number | null
   cookUserId: number | null
   currentUserNickname: string
   currentUserId: number
+  currentUserAvatar: string
   partnerNickname: string
   partnerUserId: number
+  partnerAvatar: string
 }>()
 
-const dinerName = computed(() => {
-  if (props.dinerUserId === null) return '一起'
-  if (props.dinerUserId === props.currentUserId) return props.currentUserNickname
-  if (props.dinerUserId === props.partnerUserId) return props.partnerNickname
-  return '—'
-})
+function describe(userId: number, duty: string) {
+  return userId === props.currentUserId
+    ? { userId, duty, name: props.currentUserNickname, avatar: props.currentUserAvatar }
+    : { userId, duty, name: props.partnerNickname, avatar: props.partnerAvatar }
+}
 
-const cookName = computed(() => {
-  if (props.cookUserId === null) return '一起'
-  if (props.cookUserId === props.currentUserId) return props.currentUserNickname
-  if (props.cookUserId === props.partnerUserId) return props.partnerNickname
-  return '—'
-})
-
-const dinerInitial = computed(() => {
-  const name = dinerName.value
-  return name === '一起' ? '🤝' : name.slice(0, 1)
-})
-
-const cookInitial = computed(() => {
-  const name = cookName.value
-  return name === '一起' ? '🤝' : name.slice(0, 1)
-})
-
-const modeIcon = computed(() => {
-  const map: Record<string, string> = {
-    'self_order_partner_cook': '➡️',
-    'partner_order_self_cook': '⬅️',
-    'together': '🤝',
-    'self_order_self_cook': '🔄',
+/** 这一餐谁做什么 */
+const people = computed(() => {
+  const { dinerUserId, cookUserId } = props
+  // 「一起做」时两个 ID 都为 null
+  if (dinerUserId === null || cookUserId === null) {
+    return [describe(props.currentUserId, '一起做'), describe(props.partnerUserId, '一起做')]
   }
-  return map[props.roleMode] ?? '📋'
+  if (dinerUserId === cookUserId) return [describe(dinerUserId, '点菜和做饭')]
+  return [describe(dinerUserId, '点菜'), describe(cookUserId, '买菜和做饭')]
 })
 </script>
 
 <style scoped>
 .role-status-card {
   display: flex;
-  align-items: center;
-  justify-content: space-around;
-  padding: 30rpx;
-  background-color: #fff;
-  border-radius: 20rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+  gap: 24rpx;
 }
 
-.role-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.role-label {
-  font-size: 22rpx;
-  color: #999;
-}
-
-.role-user {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.avatar-wrap {
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+.person {
   display: flex;
   align-items: center;
-  justify-content: center;
+  flex: 1;
+  gap: 18rpx;
+  min-width: 0;
 }
 
-.avatar-wrap.cook {
-  background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+.person-info {
+  flex: 1;
+  min-width: 0;
 }
 
-.avatar-text {
-  font-size: 32rpx;
-  font-weight: bold;
-  color: #fff;
-}
-
-.user-name {
-  font-size: 24rpx;
-  color: #333;
-  font-weight: 500;
-  max-width: 160rpx;
+.person-duty,
+.person-name {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.role-divider {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.person-duty {
+  font-size: 24rpx;
+  color: var(--ink-3);
 }
 
-.divider-icon {
-  font-size: 36rpx;
+.person-name {
+  margin-top: 4rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+  color: var(--ink);
 }
 </style>

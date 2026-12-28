@@ -1,210 +1,231 @@
 <template>
-  <view class="order-detail">
-    <!-- Loading -->
+  <view class="ui-page with-bar">
     <view
       v-if="loading"
-      class="loading-wrap"
+      class="ui-state"
     >
-      <text class="loading-text">加载中...</text>
+      <text>加载中...</text>
     </view>
 
-    <!-- Error -->
     <view
       v-else-if="error"
-      class="error-wrap"
+      class="ui-state"
     >
-      <text class="error-text">{{ error }}</text>
+      <text>{{ error }}</text>
       <view
-        class="retry-btn"
+        class="ui-btn"
         @tap="loadOrder"
       >
-        <text class="retry-btn-text">重试</text>
+        <text>重试</text>
       </view>
     </view>
 
-    <!-- Content -->
-    <view
-      v-else-if="order"
-      class="order-content"
-    >
-      <!-- Status Bar -->
-      <OrderStatusBar :status="order.status" />
+    <template v-else-if="order">
+      <!-- 现在到哪一步 -->
+      <view class="hero">
+        <text class="ui-h1">{{ orderHeadline(order, currentUserId) }}</text>
+        <text class="hero-role">{{ roleLabelForUser(order, currentUserId) }}</text>
+      </view>
+      <view
+        v-if="order.status !== 'cancelled'"
+        class="ui-card"
+      >
+        <OrderStatusBar :status="order.status" />
+      </view>
 
-      <!-- Role Status Card -->
-      <RoleStatusCard
-        :role-mode="order.roleMode"
-        :diner-user-id="order.dinerUserId"
-        :cook-user-id="order.cookUserId"
-        :current-user-nickname="userStore.profile?.nickname ?? '我'"
-        :current-user-id="userStore.profile?.userId ?? 0"
-        :partner-nickname="userStore.partner?.nickname ?? 'TA'"
-        :partner-user-id="userStore.partner?.userId ?? 0"
-      />
-
-      <!-- Pending Role Switch Request - I am the target (partner being asked) -->
+      <!-- 对方请求切换角色 -->
       <view
         v-if="showIncomingSwitchRequest"
-        class="switch-request-card"
+        class="switch-request"
       >
-        <view class="switch-request-header">
-          <text class="switch-request-icon">🔄</text>
-          <text class="switch-request-title">角色切换请求</text>
-        </view>
-        <text class="switch-request-desc">
-          对方想将模式切换为「{{ modeLabel(incomingSwitchRequest?.requestedRoleMode ?? '') }}」
+        <text class="switch-title">角色切换请求</text>
+        <text class="switch-desc">
+          对方想将模式切换为「{{ partnerRequestTitle(pendingRequest?.requestedRoleMode ?? '') }}」
         </text>
-        <view class="switch-request-actions">
+        <view class="switch-actions">
           <view
-            class="switch-btn reject"
+            class="ui-btn grow"
             @tap="handleRejectSwitch"
           >
-            <text class="switch-btn-text">拒绝</text>
+            <text>拒绝</text>
           </view>
           <view
-            class="switch-btn confirm"
+            class="ui-btn primary grow"
             @tap="handleConfirmSwitch"
           >
-            <text class="switch-btn-text">同意</text>
+            <text>同意</text>
           </view>
         </view>
       </view>
 
-      <!-- Pending Role Switch Request - I am the requester -->
+      <!-- 我发起的切换请求 -->
       <view
         v-if="showOutgoingSwitchRequest"
-        class="switch-request-card outgoing"
+        class="switch-request"
       >
-        <view class="switch-request-header">
-          <text class="switch-request-icon">⏳</text>
-          <text class="switch-request-title">等待确认</text>
-        </view>
-        <text class="switch-request-desc">
-          已请求切换为「{{ modeLabel(outgoingSwitchRequest?.requestedRoleMode ?? '') }}」，等待对方确认中...
+        <text class="switch-title">等待确认</text>
+        <text class="switch-desc">
+          已请求切换为「{{ roleModeTitle(pendingRequest?.requestedRoleMode ?? '') }}」，等待对方确认中...
         </text>
       </view>
 
-      <!-- Status Description -->
-      <view class="status-desc-card">
-        <text class="status-desc-text">{{ statusDescription }}</text>
+      <!-- 当前的任务和进度 -->
+      <view
+        v-if="tasks.length"
+        class="tasks"
+      >
+        <view
+          v-for="task in tasks"
+          :key="task.title"
+          class="ui-card task"
+          @tap="openTask(task.page)"
+        >
+          <view class="task-header">
+            <image
+              class="task-icon"
+              :src="task.icon"
+              mode="aspectFit"
+            />
+            <text class="task-title">{{ task.title }}</text>
+            <text class="task-count">{{ task.done }}/{{ task.total }} ›</text>
+          </view>
+          <ProgressBar
+            :done="task.done"
+            :total="task.total"
+          />
+          <text
+            v-if="task.claims"
+            class="ui-hint task-claims"
+          >
+            {{ task.claims }}
+          </text>
+        </view>
       </view>
 
-      <!-- Dishes List -->
-      <view class="section-card">
-        <text class="section-title">菜品清单</text>
-        <view
-          v-for="item in order.items"
-          :key="item.itemId"
-          class="dish-item"
-        >
-          <view class="dish-item-left">
-            <view class="dish-item-icon">
-              <text class="icon-text">{{ item.dish.name.slice(0, 1) }}</text>
-            </view>
-            <view class="dish-item-info">
-              <text class="dish-item-name">{{ item.dish.name }}</text>
+      <view class="ui-card ui-section">
+        <text class="ui-h2">分工</text>
+        <RoleStatusCard
+          :diner-user-id="order.dinerUserId"
+          :cook-user-id="order.cookUserId"
+          :current-user-nickname="userStore.profile?.nickname ?? '我'"
+          :current-user-id="currentUserId"
+          :current-user-avatar="userStore.profile?.avatarUrl ?? ''"
+          :partner-nickname="userStore.partner?.nickname ?? 'TA'"
+          :partner-user-id="userStore.partner?.userId ?? 0"
+          :partner-avatar="userStore.partner?.avatarUrl ?? ''"
+        />
+      </view>
+
+      <!-- 每道菜拆成几步，做到哪一步 -->
+      <view class="ui-card ui-section">
+        <text class="ui-h2">菜品清单</text>
+        <view>
+          <view
+            v-for="dish in dishes"
+            :key="dish.itemId"
+            class="dish-item"
+          >
+            <image
+              class="dish-thumb"
+              :src="dish.image"
+              mode="aspectFill"
+            />
+            <view class="dish-info">
+              <text class="dish-name">{{ dish.name }}{{ dish.quantity > 1 ? ` ×${dish.quantity}` : '' }}</text>
               <text
-                v-if="item.notes"
-                class="dish-item-notes"
+                v-if="dish.stepText"
+                class="ui-hint"
+                :class="{ finished: dish.finished }"
               >
-                备注: {{ item.notes }}
+                {{ dish.stepText }}
+              </text>
+              <text
+                v-if="dish.notes"
+                class="ui-hint"
+              >
+                备注：{{ dish.notes }}
               </text>
             </view>
           </view>
-          <text class="dish-item-qty">x{{ item.quantity }}</text>
         </view>
       </view>
 
-      <!-- Quick Links -->
+      <text
+        v-if="canCancel"
+        class="cancel-link"
+        @tap="handleCancel"
+      >
+        取消订单
+      </text>
+
       <view
-        v-if="showActionLinks"
-        class="action-links"
+        v-if="showActionBar"
+        class="ui-bar"
       >
         <view
-          v-if="showShoppingLink"
-          class="action-link-card"
-          @tap="goToShopping"
+          v-if="canSwitchRole"
+          class="ui-btn grow"
+          @tap="openSwitchModal"
         >
-          <text class="action-link-icon">🛒</text>
-          <text class="action-link-text">买菜清单</text>
-          <text class="action-link-arrow">›</text>
-        </view>
-        <view
-          v-if="showCookingLink"
-          class="action-link-card"
-          @tap="goToCooking"
-        >
-          <text class="action-link-icon">👨‍🍳</text>
-          <text class="action-link-text">做饭步骤</text>
-          <text class="action-link-arrow">›</text>
-        </view>
-      </view>
-
-      <!-- Action Buttons -->
-      <view class="action-bar">
-        <view
-          v-if="canSwitchRole && !hasPendingSwitch"
-          class="action-btn secondary"
-          @tap="showSwitchModal = true"
-        >
-          <text class="action-btn-text dark">切换角色</text>
+          <text>切换角色</text>
         </view>
         <view
           v-if="canSubmit"
-          class="action-btn primary"
+          class="ui-btn primary grow"
           @tap="handleSubmit"
         >
-          <text class="action-btn-text">提交订单</text>
+          <text>提交订单</text>
         </view>
         <view
           v-if="canConfirm"
-          class="action-btn primary"
+          class="ui-btn primary grow"
           @tap="handleConfirm"
         >
-          <text class="action-btn-text">确认接单</text>
+          <text>确认接单</text>
         </view>
         <view
           v-if="canStartCooking"
-          class="action-btn primary"
+          class="ui-btn primary grow"
           @tap="handleStartCooking"
         >
-          <text class="action-btn-text">开始做饭</text>
+          <text>开始做饭</text>
         </view>
         <view
           v-if="canComplete"
-          class="action-btn primary"
+          class="ui-btn primary grow"
           @tap="handleComplete"
         >
-          <text class="action-btn-text">完成订单</text>
+          <text>完成订单</text>
         </view>
       </view>
-    </view>
+    </template>
 
-    <!-- Role Switch Modal -->
+    <!-- 切换角色 -->
     <view
       v-if="showSwitchModal"
-      class="modal-overlay"
+      class="ui-mask"
       @tap="showSwitchModal = false"
     >
       <view
-        class="modal-content"
+        class="ui-sheet"
         @tap.stop
       >
-        <view class="modal-header">
-          <text class="modal-title">切换本餐角色</text>
-          <view
-            class="modal-close"
+        <view class="ui-sheet-header">
+          <text class="ui-h2">切换本餐角色</text>
+          <text
+            class="ui-sheet-action"
             @tap="showSwitchModal = false"
           >
-            <text class="modal-close-text">✕</text>
-          </view>
+            关闭
+          </text>
         </view>
         <RoleModeSelector v-model="selectedMode" />
         <view
-          class="modal-action-btn"
-          :class="{ disabled: selectedMode === order?.roleMode }"
+          class="ui-btn primary modal-btn"
+          :class="{ disabled: selectedMode === myRoleMode }"
           @tap="handleRequestSwitch"
         >
-          <text class="modal-action-text">{{ switchRequesting ? '请求中...' : '发起切换' }}</text>
+          <text>{{ acting ? '请求中...' : '发起切换' }}</text>
         </view>
       </view>
     </view>
@@ -212,12 +233,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import { getOrderById, submitOrder, confirmOrder, startCooking, completeOrder, requestRoleSwitch, confirmRoleSwitch, rejectRoleSwitch } from '../../api/order'
-import type { OrderDetail, PendingRoleSwitchRequest } from '../../api/order'
+import { ref, computed } from 'vue'
+import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import {
+  cancelOrder,
+  completeOrder,
+  confirmOrder,
+  confirmRoleSwitch,
+  getOrderById,
+  rejectRoleSwitch,
+  requestRoleSwitch,
+  startCooking,
+  submitOrder,
+} from '../../api/order'
+import type { OrderDetail } from '../../api/order'
 import { useUserStore } from '../../stores/user'
+import { usePolling } from '../../utils/polling'
+import { dishImage } from '../../utils/dish'
+import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
+import { partnerRequestTitle, roleLabelForUser, roleModeForUser, roleModeTitle } from '../../utils/role'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
+import ProgressBar from '../../components/ProgressBar.vue'
 import RoleStatusCard from '../../components/RoleStatusCard.vue'
 import RoleModeSelector from '../../components/RoleModeSelector.vue'
 
@@ -229,581 +265,339 @@ const loading = ref(true)
 const error = ref('')
 const showSwitchModal = ref(false)
 const selectedMode = ref('')
-const switchRequesting = ref(false)
+/** 有操作正在提交，防止重复点击 */
+const acting = ref(false)
 
 onLoad((options) => {
-  if (options?.id) {
-    orderId.value = Number(options.id)
-  }
+  orderId.value = Number(options?.id) || 0
 })
 
-onMounted(() => {
-  if (orderId.value) {
-    loadOrder()
-  } else {
-    error.value = '订单ID无效'
-    loading.value = false
-  }
+// 从买菜 / 做饭页返回，或切回小程序时刷新，以便看到另一半的操作
+onShow(loadOrder)
+
+onPullDownRefresh(async () => {
+  await loadOrder()
+  uni.stopPullDownRefresh()
 })
+
+// 停留在本页时自动更新；已结束的订单不会再变
+usePolling(async () => {
+  if (!order.value || acting.value || ['completed', 'cancelled'].includes(order.value.status)) return
+  await fetchOrder()
+})
+
+/** 每次请求或更新订单时递增，只采用最新一次的结果，避免较慢的旧响应盖掉新状态 */
+let latestUpdate = 0
+
+function setOrder(data: OrderDetail) {
+  latestUpdate += 1
+  order.value = data
+}
+
+/** 获取最新订单，返回服务端给出的错误信息，成功时返回空字符串 */
+async function fetchOrder(): Promise<string> {
+  latestUpdate += 1
+  const current = latestUpdate
+  const [res] = await Promise.all([getOrderById(orderId.value), userStore.refreshPartner()])
+  if (!res.success || !res.data) return res.message || '加载订单失败'
+  if (current === latestUpdate) setOrder(res.data)
+  return ''
+}
 
 async function loadOrder() {
-  loading.value = true
+  if (!orderId.value) {
+    error.value = '订单ID无效'
+    loading.value = false
+    return
+  }
+  // 已有内容时静默刷新，不闪回加载状态
+  loading.value = !order.value
   error.value = ''
   try {
-    const res = await getOrderById(orderId.value)
-    if (res.success && res.data) {
-      order.value = res.data
-      selectedMode.value = res.data.roleMode
-    } else {
-      error.value = res.message || '加载订单失败'
-    }
+    error.value = await fetchOrder()
   } catch {
-    error.value = '网络错误，请稍后重试'
+    if (order.value) {
+      uni.showToast({ title: '刷新失败', icon: 'none' })
+    } else {
+      error.value = '网络错误，请稍后重试'
+    }
   } finally {
     loading.value = false
   }
 }
 
 const currentUserId = computed(() => userStore.profile?.userId ?? 0)
-const partnerUserId = computed(() => userStore.partner?.userId ?? 0)
+const myRoleMode = computed(() => (order.value ? roleModeForUser(order.value, currentUserId.value) : ''))
 
-const isCook = computed(() => order.value?.cookUserId === currentUserId.value)
-const isTogether = computed(() => order.value?.dinerUserId === null && order.value?.cookUserId === null)
+const canCook = computed(() => !!order.value && canUserCook(order.value, currentUserId.value))
 
 // Role switch request state
 const pendingRequest = computed(() => order.value?.pendingRoleSwitchRequest ?? null)
-
-const hasPendingSwitch = computed(() => pendingRequest.value !== null)
-
-const showIncomingSwitchRequest = computed(() => {
-  if (!pendingRequest.value) return false
-  return pendingRequest.value.toUserId === currentUserId.value
-})
-
-const showOutgoingSwitchRequest = computed(() => {
-  if (!pendingRequest.value) return false
-  return pendingRequest.value.fromUserId === currentUserId.value
-})
-
-const incomingSwitchRequest = computed(() => {
-  if (!showIncomingSwitchRequest.value) return null
-  return pendingRequest.value as PendingRoleSwitchRequest
-})
-
-const outgoingSwitchRequest = computed(() => {
-  if (!showOutgoingSwitchRequest.value) return null
-  return pendingRequest.value as PendingRoleSwitchRequest
-})
+const showIncomingSwitchRequest = computed(() => pendingRequest.value?.toUserId === currentUserId.value)
+const showOutgoingSwitchRequest = computed(() => pendingRequest.value?.fromUserId === currentUserId.value)
 
 // Status-based visibility
-const canSwitchRole = computed(() => {
-  const s = order.value?.status
-  return s === 'draft' || s === 'pending_confirm' || s === 'waiting_shopping'
-})
+const status = computed(() => order.value?.status ?? '')
 
-const canSubmit = computed(() => order.value?.status === 'draft')
-const canConfirm = computed(() => {
-  if (!order.value || order.value.status !== 'pending_confirm') return false
-  return isCook.value || isTogether.value
-})
-const canStartCooking = computed(() => {
-  if (!order.value || order.value.status !== 'waiting_shopping') return false
-  return isCook.value || isTogether.value
-})
-const canComplete = computed(() => order.value?.status === 'cooking')
+const canSwitchRole = computed(() =>
+  !!userStore.partner &&
+  !pendingRequest.value &&
+  ['draft', 'pending_confirm', 'waiting_shopping'].includes(status.value)
+)
+const canSubmit = computed(() => status.value === 'draft')
+const canConfirm = computed(() => status.value === 'pending_confirm' && canCook.value)
+const canStartCooking = computed(() => status.value === 'waiting_shopping' && canCook.value)
+const canComplete = computed(() => status.value === 'cooking')
+const canCancel = computed(() =>
+  ['draft', 'pending_confirm', 'waiting_shopping', 'cooking'].includes(status.value)
+)
+const showActionBar = computed(() =>
+  canSwitchRole.value || canSubmit.value || canConfirm.value || canStartCooking.value || canComplete.value
+)
 
-const showShoppingLink = computed(() => {
-  const s = order.value?.status
-  return s === 'waiting_shopping' || s === 'cooking'
-})
-
-const showCookingLink = computed(() => {
-  return order.value?.status === 'cooking'
-})
-
-const showActionLinks = computed(() => showShoppingLink.value || showCookingLink.value)
-
-const statusDescription = computed(() => {
-  const map: Record<string, string> = {
-    'draft': '正在选菜中，选好后提交给对方确认吧',
-    'pending_confirm': '已提交，等待对方确认接单',
-    'waiting_shopping': '已确认！快去买菜吧',
-    'cooking': '开始做饭啦，跟着步骤来',
-    'completed': '这餐完成啦，好吃！',
-    'cancelled': '订单已取消',
+/** 当前能做的任务，正在进行的排在最前面 */
+const tasks = computed(() => {
+  const current = order.value
+  if (!current) return []
+  const claims = (items: OrderDetail['shoppingItems'] | OrderDetail['cookingSteps']) => {
+    if (!userStore.partner) return ''
+    const summary = claimSummary(items, currentUserId.value, userStore.partner.nickname || 'TA')
+    // 「一起做」没有默认负责的人，提醒先分工
+    const needsClaims = current.cookUserId === null && items.some((i) => !i.checked)
+    return summary || (needsClaims ? '还没有分工，点进去各自认领' : '')
   }
-  return map[order.value?.status ?? ''] ?? ''
+  const shopping = {
+    title: '买菜清单',
+    page: 'shopping',
+    icon: '/static/icon/basket.png',
+    claims: claims(current.shoppingItems),
+    ...shoppingProgress(current),
+  }
+  const cooking = {
+    title: '做饭步骤',
+    page: 'cooking',
+    icon: '/static/icon/pot.png',
+    claims: claims(current.cookingSteps),
+    ...cookingProgress(current),
+  }
+  if (status.value === 'waiting_shopping') return [shopping]
+  if (status.value === 'cooking') return [cooking, shopping]
+  return []
 })
 
-function modeLabel(mode: string): string {
-  const map: Record<string, string> = {
-    'self_order_partner_cook': '我点TA做',
-    'partner_order_self_cook': 'TA点我做',
-    'together': '一起做',
-    'self_order_self_cook': '自己做自己吃',
-  }
-  return map[mode] ?? mode
-}
+/** 每道菜拆成几步，做饭时显示做到哪一步 */
+const dishes = computed(() => {
+  const current = order.value
+  if (!current) return []
+  return current.items.map((item) => {
+    const { done, total } = cookingProgress(current, item.dishId)
+    const finished = total > 0 && done === total
+    let stepText = total > 0 ? `共 ${total} 步` : ''
+    if (finished) stepText = `${total} 步都做完了`
+    else if (current.status === 'cooking' && total > 0) {
+      const next = current.cookingSteps.find((s) => s.dishId === item.dishId && !s.checked)
+      stepText = `${done}/${total} 步，接下来：${next?.description ?? ''}`
+    }
+    return {
+      itemId: item.itemId,
+      name: item.dish.name,
+      image: dishImage(item.dish),
+      quantity: item.quantity,
+      notes: item.notes,
+      stepText,
+      finished,
+    }
+  })
+})
 
-async function handleSubmit() {
-  if (!order.value) return
+/** 执行一个订单操作：防重复点击，成功后提示，失败时显示服务端给出的原因 */
+async function runAction<T>(
+  action: () => Promise<{ success: boolean; data?: T; message?: string }>,
+  successText: string,
+  onSuccess: (data: T) => void | Promise<void>,
+) {
+  if (acting.value) return
+  acting.value = true
   try {
-    const res = await submitOrder(order.value.orderId)
+    const res = await action()
     if (res.success && res.data) {
-      order.value = res.data
-      uni.showToast({ title: '已提交', icon: 'success' })
+      await onSuccess(res.data)
+      uni.showToast({ title: successText, icon: 'success' })
     } else {
       uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
-}
-
-async function handleConfirm() {
-  if (!order.value) return
-  try {
-    const res = await confirmOrder(order.value.orderId)
-    if (res.success && res.data) {
-      order.value = res.data
-      uni.showToast({ title: '已确认', icon: 'success' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
-}
-
-async function handleStartCooking() {
-  if (!order.value) return
-  try {
-    const res = await startCooking(order.value.orderId)
-    if (res.success && res.data) {
-      order.value = res.data
-      uni.showToast({ title: '开始做饭', icon: 'success' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
-}
-
-async function handleComplete() {
-  if (!order.value) return
-  try {
-    const res = await completeOrder(order.value.orderId)
-    if (res.success && res.data) {
-      order.value = res.data
-      uni.showToast({ title: '完成啦！', icon: 'success' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
-}
-
-async function handleRequestSwitch() {
-  if (!order.value || selectedMode.value === order.value.roleMode) return
-  switchRequesting.value = true
-  try {
-    const res = await requestRoleSwitch(order.value.orderId, {
-      requested_role_mode: selectedMode.value,
-      to_user_id: partnerUserId.value,
-    })
-    if (res.success) {
-      showSwitchModal.value = false
-      uni.showToast({ title: '已发送切换请求', icon: 'success' })
-      // Reload order to get the pending request
+      // 失败多半是因为对方刚刚改变了订单状态，刷新到最新
       await loadOrder()
-    } else {
-      uni.showToast({ title: res.message || '请求失败', icon: 'none' })
     }
   } catch {
     uni.showToast({ title: '网络错误', icon: 'none' })
   } finally {
-    switchRequesting.value = false
+    acting.value = false
   }
 }
 
-async function handleConfirmSwitch() {
-  if (!pendingRequest.value || !order.value) return
-  try {
-    const res = await confirmRoleSwitch(order.value.orderId, pendingRequest.value.requestId)
-    if (res.success && res.data) {
-      order.value = res.data.order
-      uni.showToast({ title: '已同意切换', icon: 'success' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
+const handleSubmit = () => runAction(() => submitOrder(orderId.value), '已提交', setOrder)
+const handleConfirm = () => runAction(() => confirmOrder(orderId.value), '已确认', setOrder)
+const handleStartCooking = () => runAction(() => startCooking(orderId.value), '开始做饭', setOrder)
+const handleComplete = () => runAction(() => completeOrder(orderId.value), '完成啦！', setOrder)
+const handleConfirmSwitch = () =>
+  runAction(() => confirmRoleSwitch(orderId.value), '已同意切换', (data) => setOrder(data.order))
+const handleRejectSwitch = () =>
+  runAction(() => rejectRoleSwitch(orderId.value), '已拒绝', (data) => setOrder(data.order))
+
+function handleCancel() {
+  uni.showModal({
+    title: '取消订单',
+    content: '取消后无法恢复，确定要取消这一餐吗？',
+    confirmText: '取消订单',
+    cancelText: '再想想',
+    success(res) {
+      if (res.confirm) runAction(() => cancelOrder(orderId.value), '已取消', setOrder)
+    },
+  })
 }
 
-async function handleRejectSwitch() {
-  if (!pendingRequest.value || !order.value) return
-  try {
-    const res = await rejectRoleSwitch(order.value.orderId, pendingRequest.value.requestId)
-    if (res.success && res.data) {
-      order.value = res.data.order
-      uni.showToast({ title: '已拒绝', icon: 'none' })
-    } else {
-      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
-    }
-  } catch {
-    uni.showToast({ title: '网络错误', icon: 'none' })
-  }
+function openSwitchModal() {
+  selectedMode.value = myRoleMode.value
+  showSwitchModal.value = true
 }
 
-function goToShopping() {
-  uni.navigateTo({ url: `/pages/order/shopping?id=${orderId.value}` })
+function handleRequestSwitch() {
+  if (selectedMode.value === myRoleMode.value) return
+  runAction(
+    () => requestRoleSwitch(orderId.value, { requested_role_mode: selectedMode.value }),
+    '已发送请求',
+    async () => {
+      showSwitchModal.value = false
+      await loadOrder()
+    },
+  )
 }
 
-function goToCooking() {
-  uni.navigateTo({ url: `/pages/order/cooking?id=${orderId.value}` })
+function openTask(page: string) {
+  uni.navigateTo({ url: `/pages/order/${page}?id=${orderId.value}` })
 }
 </script>
 
 <style scoped>
-.order-detail {
-  min-height: 100vh;
-  background-color: #f5f5f5;
-  padding: 20rpx;
-  padding-bottom: 200rpx;
+.hero {
+  padding: 4rpx 8rpx 28rpx;
 }
 
-.loading-wrap,
-.error-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-  gap: 20rpx;
-}
-
-.loading-text {
-  font-size: 28rpx;
-  color: #999;
-}
-
-.error-text {
-  font-size: 28rpx;
-  color: #ff6b81;
-}
-
-.retry-btn {
-  padding: 16rpx 48rpx;
-  background-color: #ff6b81;
-  border-radius: 12rpx;
-}
-
-.retry-btn-text {
-  color: #fff;
-  font-size: 28rpx;
-}
-
-.order-content {
-  display: flex;
-  flex-direction: column;
-  gap: 20rpx;
-}
-
-/* Status Description */
-.status-desc-card {
-  padding: 20rpx 30rpx;
-  background-color: #fff5f7;
-  border-radius: 16rpx;
-}
-
-.status-desc-text {
-  font-size: 26rpx;
-  color: #ff6b81;
-}
-
-/* Switch Request Card */
-.switch-request-card {
-  padding: 24rpx 30rpx;
-  background-color: #fff;
-  border-radius: 20rpx;
-  border-left: 8rpx solid #ff6b81;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.switch-request-card.outgoing {
-  border-left-color: #ffa726;
-}
-
-.switch-request-header {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-bottom: 12rpx;
-}
-
-.switch-request-icon {
-  font-size: 32rpx;
-}
-
-.switch-request-title {
-  font-size: 28rpx;
-  font-weight: bold;
-  color: #333;
-}
-
-.switch-request-desc {
+.hero-role {
+  display: inline-block;
+  padding: 6rpx 18rpx;
+  margin-top: 12rpx;
   font-size: 24rpx;
-  color: #666;
-  margin-bottom: 20rpx;
+  font-weight: 600;
+  color: var(--accent);
+  background-color: var(--surface);
+  border-radius: 24rpx;
 }
 
-.switch-request-actions {
+.switch-request {
+  padding: 28rpx;
+  margin-top: 24rpx;
+  background-color: var(--surface);
+  border: 2px solid var(--highlight);
+  border-radius: var(--radius);
+}
+
+.switch-title {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.switch-desc {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 27rpx;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.switch-actions {
   display: flex;
-  gap: 16rpx;
+  gap: 20rpx;
+  margin-top: 24rpx;
 }
 
-.switch-btn {
-  flex: 1;
-  height: 72rpx;
-  border-radius: 12rpx;
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+
+.task-header {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 14rpx;
+  margin-bottom: 18rpx;
 }
 
-.switch-btn.reject {
-  background-color: #f5f5f5;
+.task-icon {
+  width: 44rpx;
+  height: 44rpx;
 }
 
-.switch-btn.confirm {
-  background: linear-gradient(135deg, #ff6b81, #ff8e9e);
+.task-claims {
+  margin-top: 14rpx;
 }
 
-.switch-btn-text {
+.task-title {
+  flex: 1;
+  font-size: 31rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.task-count {
   font-size: 28rpx;
-  font-weight: 500;
-  color: #333;
+  font-weight: 600;
+  color: var(--accent);
 }
 
-.switch-btn.confirm .switch-btn-text {
-  color: #fff;
-}
-
-/* Section Card */
-.section-card {
-  background-color: #fff;
-  border-radius: 20rpx;
-  padding: 30rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.section-title {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 20rpx;
-  display: block;
-}
-
-/* Dish Item */
 .dish-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 16rpx 0;
-  border-bottom: 1rpx solid #f5f5f5;
+  gap: 20rpx;
+  padding: 14rpx 0;
 }
 
-.dish-item:last-child {
-  border-bottom: none;
+.dish-thumb {
+  flex-shrink: 0;
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 20rpx;
 }
 
-.dish-item-left {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
+.dish-info {
   flex: 1;
+  min-width: 0;
 }
 
-.dish-item-icon {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 12rpx;
-  background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.dish-name {
+  display: block;
+  font-size: 29rpx;
+  font-weight: 600;
+  color: var(--ink);
 }
 
-.icon-text {
-  font-size: 28rpx;
-  font-weight: bold;
-  color: #fff;
+.ui-hint.finished {
+  color: var(--done);
 }
 
-.dish-item-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4rpx;
+.cancel-link {
+  display: block;
+  padding: 40rpx 0 16rpx;
+  font-size: 26rpx;
+  text-align: center;
+  color: var(--ink-3);
 }
 
-.dish-item-name {
-  font-size: 28rpx;
-  color: #333;
-  font-weight: 500;
-}
-
-.dish-item-notes {
-  font-size: 22rpx;
-  color: #999;
-}
-
-.dish-item-qty {
-  font-size: 28rpx;
-  color: #ff6b81;
-  font-weight: bold;
-}
-
-/* Action Links */
-.action-links {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-
-.action-link-card {
-  display: flex;
-  align-items: center;
-  padding: 24rpx 30rpx;
-  background-color: #fff;
-  border-radius: 16rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.action-link-icon {
-  font-size: 36rpx;
-  margin-right: 16rpx;
-}
-
-.action-link-text {
-  font-size: 28rpx;
-  color: #333;
-  flex: 1;
-}
-
-.action-link-arrow {
-  font-size: 36rpx;
-  color: #ccc;
-}
-
-/* Action Bar */
-.action-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 20rpx 30rpx;
-  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-  background-color: #fff;
-  box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.05);
-  display: flex;
-  gap: 16rpx;
-}
-
-.action-btn {
-  flex: 1;
-  height: 88rpx;
-  border-radius: 16rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.action-btn.primary {
-  background: linear-gradient(135deg, #ff6b81, #ff8e9e);
-}
-
-.action-btn.secondary {
-  background-color: #f5f5f5;
-}
-
-.action-btn-text {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #fff;
-}
-
-.action-btn-text.dark {
-  color: #666;
-}
-
-/* Modal */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: flex-end;
-  z-index: 1000;
-}
-
-.modal-content {
-  width: 100%;
-  background-color: #f5f5f5;
-  border-radius: 30rpx 30rpx 0 0;
-  padding: 40rpx 30rpx;
-  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 30rpx;
-}
-
-.modal-title {
-  font-size: 34rpx;
-  font-weight: bold;
-  color: #333;
-}
-
-.modal-close {
-  width: 56rpx;
-  height: 56rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal-close-text {
-  font-size: 32rpx;
-  color: #999;
-}
-
-.modal-action-btn {
-  margin-top: 30rpx;
-  height: 88rpx;
-  border-radius: 16rpx;
-  background: linear-gradient(135deg, #ff6b81, #ff8e9e);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal-action-btn.disabled {
-  opacity: 0.4;
-}
-
-.modal-action-text {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #fff;
+.modal-btn {
+  margin-top: 28rpx;
 }
 </style>

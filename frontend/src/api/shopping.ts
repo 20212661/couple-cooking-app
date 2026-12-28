@@ -6,6 +6,8 @@ export interface ShoppingItemData {
   name: string
   checked: boolean
   createdAt: string
+  /** 认领的人，null 表示还没有人认领 */
+  assigneeUserId: number | null
 }
 
 /** GET /api/orders/:id/shopping-list — 获取购物清单 */
@@ -24,7 +26,7 @@ export function addShoppingItem(orderId: number, name: string) {
   })
 }
 
-/** PATCH /api/shopping-items/:id/check — 勾选/取消勾选 */
+/** PUT /api/shopping-items/:id/check — 勾选/取消勾选 */
 export function checkShoppingItem(itemId: number, checked: boolean) {
   return request<ShoppingItemData>({
     url: `/shopping-items/${itemId}/check`,
@@ -33,7 +35,16 @@ export function checkShoppingItem(itemId: number, checked: boolean) {
   })
 }
 
-/** PATCH /api/shopping-items/:id — 修改购物项名称 */
+/** PUT /api/shopping-items/:id/claim — 认领/取消认领 */
+export function claimShoppingItem(itemId: number, claimed: boolean) {
+  return request<ShoppingItemData>({
+    url: `/shopping-items/${itemId}/claim`,
+    method: 'PUT',
+    data: { claimed },
+  })
+}
+
+/** PUT /api/shopping-items/:id — 修改购物项名称 */
 export function updateShoppingItem(itemId: number, name: string) {
   return request<ShoppingItemData>({
     url: `/shopping-items/${itemId}`,

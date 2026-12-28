@@ -1,30 +1,14 @@
 <template>
   <view class="order-status-bar">
     <view
-      v-for="(step, index) in steps"
+      v-for="(step, index) in STEPS"
       :key="step.status"
       class="status-step"
+      :class="{ done: index < currentIndex, current: index === currentIndex }"
     >
-      <view
-        class="step-dot"
-        :class="{
-          active: index <= currentIndex,
-          current: index === currentIndex,
-        }"
-      >
-        <text class="dot-icon">{{ index <= currentIndex ? step.doneIcon : step.icon }}</text>
-      </view>
-      <text
-        class="step-label"
-        :class="{ active: index <= currentIndex, current: index === currentIndex }"
-      >
-        {{ step.label }}
-      </text>
-      <view
-        v-if="index < steps.length - 1"
-        class="step-line"
-        :class="{ active: index < currentIndex }"
-      />
+      <view class="step-line" />
+      <view class="step-dot" />
+      <text class="step-label">{{ step.label }}</text>
     </view>
   </view>
 </template>
@@ -32,100 +16,79 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+const STEPS = [
+  { status: 'draft', label: '选菜' },
+  { status: 'pending_confirm', label: '待确认' },
+  { status: 'waiting_shopping', label: '买菜' },
+  { status: 'cooking', label: '做饭' },
+  { status: 'completed', label: '完成' },
+]
+
 const props = defineProps<{
   status: string
 }>()
 
-interface StatusStep {
-  status: string
-  label: string
-  icon: string
-  doneIcon: string
-}
-
-const steps: StatusStep[] = [
-  { status: 'draft', label: '选菜', icon: '○', doneIcon: '●' },
-  { status: 'pending_confirm', label: '待确认', icon: '○', doneIcon: '●' },
-  { status: 'waiting_shopping', label: '买菜', icon: '○', doneIcon: '●' },
-  { status: 'cooking', label: '做饭', icon: '○', doneIcon: '●' },
-  { status: 'completed', label: '完成', icon: '○', doneIcon: '✓' },
-]
-
-const currentIndex = computed(() => {
-  const idx = steps.findIndex(s => s.status === props.status)
-  return idx >= 0 ? idx : 0
-})
+const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status === props.status)))
 </script>
 
 <style scoped>
 .order-status-bar {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 30rpx 20rpx;
-  background-color: #fff;
-  border-radius: 20rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
 }
 
 .status-step {
+  position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
-  flex: 1;
-  position: relative;
+}
+
+/* 连到上一步的线 */
+.step-line {
+  position: absolute;
+  top: 10rpx;
+  right: 50%;
+  width: 100%;
+  height: 4rpx;
+  background-color: var(--line);
+}
+
+.status-step:first-child .step-line {
+  display: none;
 }
 
 .step-dot {
-  width: 48rpx;
-  height: 48rpx;
+  position: relative;
+  /* 盖住下一步画过来的连线 */
+  z-index: 1;
+  box-sizing: border-box;
+  width: 24rpx;
+  height: 24rpx;
+  background-color: var(--line);
+  border: 4rpx solid var(--surface);
   border-radius: 50%;
-  background-color: #eee;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 10rpx;
-}
-
-.step-dot.active {
-  background-color: #ff6b81;
-}
-
-.step-dot.current {
-  background-color: #ff6b81;
-  box-shadow: 0 0 0 6rpx rgba(255, 107, 129, 0.3);
-}
-
-.dot-icon {
-  font-size: 22rpx;
-  color: #fff;
 }
 
 .step-label {
-  font-size: 20rpx;
-  color: #999;
-  text-align: center;
+  margin-top: 8rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
 }
 
-.step-label.active {
-  color: #ff6b81;
+.status-step.done .step-line,
+.status-step.current .step-line,
+.status-step.done .step-dot {
+  background-color: var(--highlight);
 }
 
-.step-label.current {
-  color: #ff6b81;
-  font-weight: bold;
+.status-step.current .step-dot {
+  background-color: var(--surface);
+  border: 7rpx solid var(--highlight);
 }
 
-.step-line {
-  position: absolute;
-  top: 24rpx;
-  left: calc(50% + 24rpx);
-  right: calc(-50% + 24rpx);
-  height: 4rpx;
-  background-color: #eee;
-}
-
-.step-line.active {
-  background-color: #ff6b81;
+.status-step.current .step-label {
+  font-weight: 700;
+  color: var(--accent);
 }
 </style>

@@ -31,6 +31,7 @@
 │   │   ├── middleware/ # 中间件
 │   │   └── utils/     # 工具函数
 │   └── ...
+├── deploy/            # 服务器部署：Docker Compose、HTTPS、备份恢复，见 deploy/README.md
 ├── scripts/ralph/     # Ralph 自动编排脚本
 └── skills/            # PRD 技能文件
 ```
@@ -41,15 +42,33 @@
 ```bash
 npm run typecheck    # TypeScript 类型检查
 npm run lint         # ESLint 检查
-npm run build        # 构建验证
+npm run build        # 构建验证（微信小程序，等同 build:mp-weixin）
+npm run build:h5     # H5 构建
 ```
 
 ### 后端 (backend/)
 ```bash
 npm run typecheck    # TypeScript 类型检查
 npm run lint         # ESLint 检查
-npm test             # 运行测试
+npm test             # 运行接口测试（使用临时数据库，不影响本地数据）
+npm run build        # 编译到 dist/，并复制迁移 SQL
 ```
+
+## 环境变量
+
+后端（开发时均可不设；`NODE_ENV=production` 时标 * 的缺失会拒绝启动）：
+
+| 变量 | 说明 |
+| --- | --- |
+| `JWT_SECRET` * | 令牌签名密钥 |
+| `WX_APPID` * / `WX_SECRET` * | 微信小程序凭证。未设置时为开发模式，登录 code 直接当作 openid |
+| `DB_PATH` | SQLite 文件路径，默认 `backend/data/app.db` |
+| `UPLOAD_DIR` | 上传图片的目录，默认在数据库文件旁的 `uploads/`，部署和备份时要一起保留 |
+| `PORT` | 监听端口，默认 3000 |
+
+前端：`VITE_API_BASE_URL`，见 `frontend/.env.example`。
+
+新增后端环境变量时，要同时加到 `deploy/docker-compose.yml` 和 `deploy/.env.example`。
 
 ## 代码规范
 
@@ -82,3 +101,22 @@ npm test             # 运行测试
 ## Codebase Patterns
 
 （Ralph 迭代过程中会自动积累模式记录到这里）
+
+- 后端控制器用 `throw new HttpError(status, message)` 返回业务错误，由全局 `errorHandler` 统一格式化；成功用 `sendData`
+- 微信 `wx.request` 不支持 PATCH：更新类接口需要同时注册 PUT，前端统一用 PUT
+- `orders.role_mode` 以订单创建者的视角存储，前端展示必须经过 `utils/role.ts` 换算成当前用户视角
+- 服务端时间是 UTC 的 `YYYY-MM-DD HH:MM:SS`，iOS 无法直接解析，前端统一用 `utils/time.ts`
+- 组件自定义事件不要命名为 `tap`，小程序中会与原生 tap 重复触发
+- 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`
+- 删除菜品只标记 `dishes.archived = 1`（历史订单会引用），查询可选菜品时要带 `archived = 0`
+- 图片先传到 `POST /api/uploads`，数据库只存返回的相对路径；前端显示时用 `resolveImageUrl` 拼上服务器地址
+- 不再使用的图片由 `deleteUnusedImages` 每天清理；新增存放图片地址的字段时，必须同时加到它的查询里，否则图片会被误删
+- 需要及时看到另一半操作的页面用 `utils/polling.ts` 的 `usePolling` 定时刷新，只在页面可见时请求
+- 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`
+- 界面参考外卖点餐（左分类、右菜品、底部购物车）。设计变量和共用的 `ui-*` 类都在 `frontend/src/App.vue`，页面里不要写死颜色；明黄（`--primary`，配深色文字）用于按钮和进度条，橙色（文字 `--accent`，线条和色块 `--highlight`）用于当前进度、选中状态和「我」，蓝色表示另一半，绿色表示已完成
+- 已选未下单的菜存在 `stores/cart.ts`（仅本机），正在进行的这一餐存在 `stores/meal.ts`；对方已有草稿时，下单会合并进同一餐
+- 菜品图统一用 `utils/dish.ts` 的 `dishImage`：优先用上传的照片，其次是 `static/dish/` 里默认菜品的真实照片，都没有时用占位图；照片和图标的来源、许可见 `frontend/THIRD_PARTY.md`，换照片时要同步改 `PHOTO_CREDITS`
+- 图标统一用 Phosphor 的单色线条图标，不用 emoji、3D 图标和拼贴插画；能用文字说清楚的地方不加图标
+- 组件样式的状态类要写成 `.status-step.current .step-line` 这种带组件根类的形式，只写 `.current` 会被外层页面的同名类影响
+- 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 图标是 81x81 的 PNG，改颜色时要和 `pages.json` 一起改
+- 买菜清单和做饭步骤用 `assignee_user_id` 记录认领的人（NULL 为没人认领），只能取消自己的认领；认领只表示分工，不限制另一半勾选。前端统一用 `ClaimTag.vue` 显示

@@ -1,3 +1,58 @@
+<template>
+  <view class="login-page">
+    <image
+      class="cover"
+      src="/static/login.jpg"
+      mode="aspectFill"
+    />
+    <view class="login-body">
+      <view class="login-header">
+        <text class="app-title">情侣做饭</text>
+        <text class="app-subtitle">想吃什么一起点，买菜做饭一起干</text>
+      </view>
+
+      <button
+        class="ui-btn primary btn-wechat"
+        :loading="loading"
+        :disabled="loading"
+        @tap="handleWechatLogin"
+      >
+        微信一键登录
+      </button>
+
+      <view
+        v-if="isDev"
+        class="dev-section"
+      >
+        <text class="ui-hint">开发模式</text>
+        <view class="dev-input-row">
+          <input
+            v-model="devCode"
+            class="ui-input dev-input"
+            type="text"
+            placeholder="输入任意 code"
+            :disabled="loading"
+          >
+          <button
+            class="ui-btn btn-dev"
+            :disabled="loading || !devCode.trim()"
+            @tap="handleDevLogin"
+          >
+            登录
+          </button>
+        </view>
+      </view>
+
+      <text
+        v-if="errorMsg"
+        class="error-msg"
+      >
+        {{ errorMsg }}
+      </text>
+    </view>
+  </view>
+</template>
+
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useUserStore } from '../../stores/user'
@@ -6,6 +61,8 @@ const userStore = useUserStore()
 const loading = ref(false)
 const devCode = ref('')
 const errorMsg = ref('')
+// 开发登录只在 dev 构建中显示，正式包里没有这个入口
+const isDev = import.meta.env.DEV
 
 async function handleWechatLogin() {
   loading.value = true
@@ -50,159 +107,71 @@ function navigateAfterLogin() {
 }
 </script>
 
-<template>
-  <view class="login-page">
-    <view class="login-header">
-      <text class="app-title">情侣做饭</text>
-      <text class="app-subtitle">一起做饭，一起幸福</text>
-    </view>
-
-    <view class="login-actions">
-      <button
-        class="btn-wechat"
-        :loading="loading"
-        :disabled="loading"
-        @tap="handleWechatLogin"
-      >
-        微信一键登录
-      </button>
-
-      <view class="dev-section">
-        <text class="dev-label">开发模式</text>
-        <view class="dev-input-row">
-          <input
-            v-model="devCode"
-            class="dev-input"
-            type="text"
-            placeholder="输入任意 code"
-            :disabled="loading"
-          >
-          <button
-            class="btn-dev"
-            :disabled="loading || !devCode.trim()"
-            @tap="handleDevLogin"
-          >
-            登录
-          </button>
-        </view>
-      </view>
-
-      <text
-        v-if="errorMsg"
-        class="error-msg"
-      >
-        {{ errorMsg }}
-      </text>
-    </view>
-  </view>
-</template>
-
 <style scoped>
 .login-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   min-height: 100vh;
-  padding: 60rpx 40rpx;
-  background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%);
+  background-color: var(--surface);
+}
+
+.cover {
+  display: block;
+  width: 100%;
+  height: 600rpx;
+}
+
+.login-body {
+  padding: 56rpx 56rpx 80rpx;
 }
 
 .login-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: 120rpx;
+  margin-bottom: 64rpx;
 }
 
 .app-title {
-  font-size: 64rpx;
-  font-weight: bold;
-  color: #ff6b81;
-  margin-bottom: 16rpx;
+  display: block;
+  font-size: 60rpx;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
 }
 
 .app-subtitle {
-  font-size: 28rpx;
-  color: #999;
-}
-
-.login-actions {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: block;
+  margin-top: 12rpx;
+  font-size: 29rpx;
+  line-height: 1.7;
+  color: var(--ink-2);
 }
 
 .btn-wechat {
-  width: 580rpx;
-  height: 88rpx;
-  line-height: 88rpx;
-  background-color: #07c160;
-  color: #ffffff;
-  font-size: 32rpx;
-  border-radius: 44rpx;
-  border: none;
-  text-align: center;
-}
-
-.btn-wechat[disabled] {
-  background-color: #9ed8b3;
-  color: #ffffff;
+  width: 100%;
 }
 
 .dev-section {
-  margin-top: 80rpx;
-  width: 580rpx;
-}
-
-.dev-label {
-  font-size: 24rpx;
-  color: #ccc;
-  margin-bottom: 16rpx;
-  display: block;
-  text-align: center;
+  margin-top: 72rpx;
 }
 
 .dev-input-row {
   display: flex;
-  flex-direction: row;
   align-items: center;
+  gap: 16rpx;
+  margin-top: 12rpx;
 }
 
 .dev-input {
   flex: 1;
-  height: 72rpx;
-  padding: 0 24rpx;
-  border: 1rpx solid #e0e0e0;
-  border-radius: 12rpx;
-  font-size: 28rpx;
-  background-color: #fff;
 }
 
 .btn-dev {
-  margin-left: 16rpx;
-  width: 140rpx;
-  height: 72rpx;
-  line-height: 72rpx;
-  font-size: 28rpx;
-  background-color: #ff6b81;
-  color: #fff;
-  border-radius: 12rpx;
-  border: none;
-  text-align: center;
+  flex-shrink: 0;
+  width: 150rpx;
+  height: 84rpx;
   padding: 0;
-}
-
-.btn-dev[disabled] {
-  background-color: #ffb3c1;
-  color: #fff;
 }
 
 .error-msg {
   margin-top: 32rpx;
   font-size: 26rpx;
-  color: #ff4757;
-  text-align: center;
+  color: var(--danger);
 }
 </style>

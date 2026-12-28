@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { wechatLogin, getProfile } from '../api/auth'
+import { UnauthorizedError } from '../api/request'
+import { wechatLogin, getProfile, updateProfile } from '../api/auth'
 import { getCurrentCoupleSpace } from '../api/couple'
 
 interface UserProfile {
@@ -65,63 +66,90 @@ export const useUserStore = defineStore('user', () => {
   /** Login with WeChat code (dev: any string works) */
   async function login(code: string) {
     const res = await wechatLogin(code)
-    if (res.success && res.data) {
-      setToken(res.data.token)
-      setProfile({
-        userId: res.data.user.userId,
-        nickname: res.data.user.nickname,
-        avatarUrl: res.data.user.avatarUrl,
-      })
-    } else {
+    if (!res.success || !res.data) {
       throw new Error(res.message || '登录失败')
     }
+    setToken(res.data.token)
+    setProfile({
+      userId: res.data.user.userId,
+      nickname: res.data.user.nickname,
+      avatarUrl: res.data.user.avatarUrl,
+    })
+    // 登录后的跳转取决于是否已绑定，必须先取到情侣空间
+    await fetchCoupleSpace()
   }
 
   /** Fetch profile from server */
   async function fetchProfile() {
     const res = await getProfile()
-    if (res.success && res.data) {
-      setProfile({
-        userId: res.data.userId,
-        nickname: res.data.nickname,
-        avatarUrl: res.data.avatarUrl,
-      })
+    if (!res.success || !res.data) {
+      throw new Error(res.message || '获取用户信息失败')
     }
+    setProfile({
+      userId: res.data.userId,
+      nickname: res.data.nickname,
+      avatarUrl: res.data.avatarUrl,
+    })
+  }
+
+  /** 保存昵称和头像 */
+  async function saveProfile(nickname: string, avatarUrl: string) {
+    const res = await updateProfile({ nickname, avatarUrl })
+    if (!res.success || !res.data) {
+      throw new Error(res.message || '保存失败')
+    }
+    setProfile({
+      userId: res.data.userId,
+      nickname: res.data.nickname,
+      avatarUrl: res.data.avatarUrl,
+    })
   }
 
   /** Fetch couple space info from server */
   async function fetchCoupleSpace() {
     const res = await getCurrentCoupleSpace()
-    if (res.success) {
-      if (res.data) {
-        coupleSpaceId.value = res.data.coupleSpaceId
-        inviteCode.value = res.data.inviteCode ?? ''
-        partner.value = res.data.partner
-              ? {
-                  userId: res.data.partner.userId,
-                  nickname: res.data.partner.nickname,
-                  avatarUrl: res.data.partner.avatarUrl,
-                }
-              : null
-      } else {
-        coupleSpaceId.value = null
-        inviteCode.value = ''
-        partner.value = null
-      }
+    if (!res.success) {
+      throw new Error(res.message || '获取情侣空间失败')
     }
+    coupleSpaceId.value = res.data?.coupleSpaceId ?? null
+    inviteCode.value = res.data?.inviteCode ?? ''
+    partner.value = res.data?.partner ?? null
   }
 
-  /** Initialize user state — call on app launch after token loaded */
-  async function initUser() {
+  let pendingLoad: Promise<unknown> | null = null
+
+  /**
+   * 补齐缺失的用户信息：启动时请求失败，或另一半在此期间刚刚加入。
+   * 信息齐全时不发请求，可以在页面 onShow 中放心调用。
+   */
+  async function ensureLoaded() {
+    if (!isLoggedIn() || (profile.value && partner.value)) return
+    pendingLoad ??= Promise.all([fetchProfile(), fetchCoupleSpace()]).finally(() => {
+      pendingLoad = null
+    })
+    await pendingLoad
+  }
+
+  /** 重新获取另一半的昵称和头像，对方可能刚刚改过 */
+  async function refreshPartner() {
+    if (profile.value && partner.value) await fetchCoupleSpace()
+    else await ensureLoaded()
+  }
+
+  /**
+   * Initialize user state — call on app launch.
+   * 网络错误时返回 offline 并保留 token，只有登录态真正失效才清除。
+   */
+  async function initUser(): Promise<'ready' | 'guest' | 'offline'> {
     loadFromStorage()
-    if (!isLoggedIn()) return false
+    if (!isLoggedIn()) return 'guest'
     try {
-      await fetchProfile()
-      await fetchCoupleSpace()
-      return true
-    } catch {
+      await ensureLoaded()
+      return 'ready'
+    } catch (err) {
+      if (!(err instanceof UnauthorizedError)) return 'offline'
       clear()
-      return false
+      return 'guest'
     }
   }
 
@@ -147,7 +175,10 @@ export const useUserStore = defineStore('user', () => {
     isBound,
     login,
     fetchProfile,
+    saveProfile,
     fetchCoupleSpace,
+    ensureLoaded,
+    refreshPartner,
     initUser,
     getRedirectPath,
   }

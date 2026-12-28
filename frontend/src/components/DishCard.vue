@@ -1,128 +1,116 @@
 <template>
   <view
     class="dish-card"
-    @tap="$emit('tap')"
+    @tap="emit('select')"
   >
-    <view class="dish-image-wrap">
-      <image
-        v-if="dish.imageUrl"
-        class="dish-image"
-        :src="dish.imageUrl"
-        mode="aspectFill"
-      />
-      <view
-        v-else
-        class="dish-image-placeholder"
-      >
-        <text class="placeholder-text">{{ dish.name.slice(0, 1) }}</text>
-      </view>
-    </view>
+    <image
+      class="dish-thumb"
+      :src="dishImage(dish)"
+      mode="aspectFill"
+    />
     <view class="dish-info">
       <text class="dish-name">{{ dish.name }}</text>
-      <view class="dish-meta">
-        <view class="meta-item">
-          <text class="meta-icon">{{ difficultyIcon }}</text>
-          <text class="meta-text">{{ dish.difficulty }}</text>
-        </view>
-        <view class="meta-item">
-          <text class="meta-icon">⏱</text>
-          <text class="meta-text">{{ dish.cookingTime }}分钟</text>
-        </view>
+      <text class="dish-desc">{{ dish.description || dish.category }}</text>
+      <text
+        v-if="dish.cookedCount"
+        class="dish-cooked"
+      >
+        一起吃过 {{ dish.cookedCount }} 次
+      </text>
+      <view class="dish-bottom">
+        <text class="dish-meta">{{ dishMeta(dish) }}</text>
+        <QuantityStepper
+          v-if="pickable"
+          :value="cart.quantityOf(dish.dishId)"
+          @decrease="cart.remove(dish.dishId)"
+          @increase="cart.add(dish)"
+        />
       </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { DishItem } from '../api/dish'
+import QuantityStepper from './QuantityStepper.vue'
+import { useCartStore } from '../stores/cart'
+import { dishImage, dishMeta } from '../utils/dish'
 
-const props = defineProps<{
+defineProps<{
   dish: DishItem
+  /** 是否可以加入购物车 */
+  pickable: boolean
 }>()
 
-defineEmits<{
-  tap: []
+// 不能命名为 tap：小程序中会与冒泡的原生 tap 事件重复触发
+const emit = defineEmits<{
+  select: []
 }>()
 
-const difficultyIcon = computed(() => {
-  const map: Record<string, string> = {
-    '简单': '🟢',
-    '中等': '🟡',
-    '困难': '🔴',
-  }
-  return map[props.dish.difficulty] ?? '⚪'
-})
+const cart = useCartStore()
 </script>
 
 <style scoped>
 .dish-card {
-  width: 100%;
-  background-color: #fff;
-  border-radius: 16rpx;
-  overflow: hidden;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.dish-image-wrap {
-  width: 100%;
-  height: 240rpx;
-}
-
-.dish-image {
-  width: 100%;
-  height: 100%;
-}
-
-.dish-image-placeholder {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
   display: flex;
-  align-items: center;
-  justify-content: center;
+  gap: 20rpx;
+  padding: 18rpx 0;
 }
 
-.placeholder-text {
-  font-size: 72rpx;
-  color: #fff;
-  font-weight: bold;
-  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.1);
+.dish-thumb {
+  flex-shrink: 0;
+  width: 172rpx;
+  height: 172rpx;
+  border-radius: 24rpx;
 }
 
 .dish-info {
-  padding: 20rpx;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.dish-name {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #333;
-  display: block;
-  margin-bottom: 12rpx;
+.dish-name,
+.dish-desc {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.dish-name {
+  font-size: 31rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.dish-desc {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+}
+
+.dish-cooked {
+  align-self: flex-start;
+  padding: 2rpx 12rpx;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  border-radius: 8rpx;
+}
+
+.dish-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52rpx;
+  margin-top: auto;
+}
+
 .dish-meta {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-}
-
-.meta-item {
-  display: flex;
-  align-items: center;
-  gap: 4rpx;
-}
-
-.meta-icon {
-  font-size: 20rpx;
-}
-
-.meta-text {
-  font-size: 22rpx;
-  color: #999;
+  font-size: 23rpx;
+  color: var(--ink-2);
 }
 </style>

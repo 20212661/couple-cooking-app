@@ -1,127 +1,163 @@
+import type Database from 'better-sqlite3';
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
+import {
+  buildOrderResponse,
+  findOrder,
+  findPendingSwitch,
+  isRoleMode,
+  loadOrderItems,
+  resolveRoles,
+  toOrderSummary,
+} from '../models/order';
+import type { OrderRow, OrderStatus, RoleMode } from '../models/order';
+import { buildShoppingNames } from '../utils/ingredients';
+import type { Ingredient } from '../utils/ingredients';
+import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
 
-interface DishStepRow {
-  step_id: number;
-  dish_id: number;
-  step_number: number;
-  description: string;
-  duration_minutes: number;
-}
-
-interface CookingStepRow {
-  step_id: number;
-  order_id: number;
-  dish_id: number;
-  step_number: number;
-  description: string;
-  checked: number;
-  checked_at: string | null;
-}
-
-interface OrderRow {
-  order_id: number;
-  couple_space_id: number;
-  creator_user_id: number;
-  diner_user_id: number | null;
-  cook_user_id: number | null;
-  role_mode: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-  completed_at: string | null;
-}
-
-interface OrderItemRow {
-  item_id: number;
-  order_id: number;
+interface ItemInput {
   dish_id: number;
   quantity: number;
   notes: string;
 }
 
-interface ShoppingItemRow {
-  item_id: number;
-  order_id: number;
-  name: string;
-  checked: number;
-  created_at: string;
+const MAX_QUANTITY = 99;
+const MAX_NOTES_LENGTH = 200;
+
+const ACTIVE_STATUS_SQL = "status IN ('draft', 'pending_confirm', 'waiting_shopping', 'cooking')";
+const ACTIVE_STATUSES: OrderStatus[] = ['draft', 'pending_confirm', 'waiting_shopping', 'cooking'];
+/** 开始做饭之后不再允许切换角色 */
+const SWITCHABLE_STATUSES: OrderStatus[] = ['draft', 'pending_confirm', 'waiting_shopping'];
+
+const STATUS_LABELS: Record<OrderStatus, string> = {
+  draft: '选菜中',
+  pending_confirm: '待确认',
+  waiting_shopping: '待买菜',
+  cooking: '做饭中',
+  completed: '已完成',
+  cancelled: '已取消',
+};
+
+/** 校验菜品列表，同一道菜出现多次时合并数量 */
+function parseItems(value: unknown): ItemInput[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new HttpError(400, 'items 不能为空数组');
+  }
+
+  const merged = new Map<number, ItemInput>();
+  for (const raw of value as (Partial<Record<keyof ItemInput, unknown>> | null)[]) {
+    const { dish_id: dishId, quantity, notes = '' } = raw ?? {};
+    if (!Number.isSafeInteger(dishId) || (dishId as number) < 1) {
+      throw new HttpError(400, '每个 item 必须有有效的 dish_id');
+    }
+    if (!Number.isSafeInteger(quantity) || (quantity as number) < 1) {
+      throw new HttpError(400, '每个 item 必须有有效的 quantity (≥1)');
+    }
+    if (typeof notes !== 'string' || notes.length > MAX_NOTES_LENGTH) {
+      throw new HttpError(400, `备注必须是不超过 ${MAX_NOTES_LENGTH} 字的文本`);
+    }
+
+    const item = merged.get(dishId as number);
+    const total = (item?.quantity ?? 0) + (quantity as number);
+    if (total > MAX_QUANTITY) {
+      throw new HttpError(400, `单道菜的数量不能超过 ${MAX_QUANTITY}`);
+    }
+    merged.set(dishId as number, {
+      dish_id: dishId as number,
+      quantity: total,
+      notes: item?.notes || notes,
+    });
+  }
+  return [...merged.values()];
 }
 
-const VALID_ROLE_MODES = [
-  'self_order_partner_cook',
-  'partner_order_self_cook',
-  'together',
-  'self_order_self_cook',
-] as const;
+/**
+ * 整体替换订单菜品，并重新生成购物清单和烹饪步骤。须在事务中调用。
+ */
+function replaceOrderItems(
+  db: Database.Database,
+  orderId: number,
+  coupleSpaceId: number,
+  items: ItemInput[],
+): void {
+  for (const table of ['order_items', 'shopping_items', 'order_cooking_steps']) {
+    db.prepare(`DELETE FROM ${table} WHERE order_id = ?`).run(orderId);
+  }
 
-const INCOMPLETE_STATUSES = ['draft', 'pending_confirm', 'waiting_shopping', 'cooking'];
+  const findDish = db.prepare(
+    'SELECT name FROM dishes WHERE dish_id = ? AND couple_space_id = ? AND archived = 0'
+  );
+  const findIngredients = db.prepare(
+    'SELECT name, amount FROM dish_ingredients WHERE dish_id = ? ORDER BY ingredient_id'
+  );
+  const insertItem = db.prepare(
+    'INSERT INTO order_items (order_id, dish_id, quantity, notes) VALUES (?, ?, ?, ?)'
+  );
+  const insertShoppingItem = db.prepare('INSERT INTO shopping_items (order_id, name) VALUES (?, ?)');
+  const copySteps = db.prepare(
+    `INSERT INTO order_cooking_steps (order_id, dish_id, step_number, description)
+     SELECT ?, dish_id, step_number, description FROM dish_steps WHERE dish_id = ? ORDER BY step_number`
+  );
+
+  const shopping: { ingredients: Ingredient[]; quantity: number }[] = [];
+  for (const item of items) {
+    const dish = findDish.get(item.dish_id, coupleSpaceId) as { name: string } | undefined;
+    if (!dish) throw new HttpError(400, '部分菜品不存在或不属于当前情侣空间');
+
+    insertItem.run(orderId, item.dish_id, item.quantity, item.notes);
+    copySteps.run(orderId, item.dish_id);
+
+    const ingredients = findIngredients.all(item.dish_id) as Ingredient[];
+    shopping.push({
+      // 没有登记食材的菜，用一条占位提醒
+      ingredients: ingredients.length > 0 ? ingredients : [{ name: `${dish.name}食材`, amount: '' }],
+      quantity: item.quantity,
+    });
+  }
+
+  for (const name of buildShoppingNames(shopping)) {
+    insertShoppingItem.run(orderId, name);
+  }
+}
 
 /**
  * POST /api/orders
- * Create a new order in draft status.
- * Body: { role_mode, diner_user_id?, cook_user_id? }
+ * Create a new order in draft status, optionally with its dishes.
+ * Body: { role_mode, items?: [{ dish_id, quantity, notes? }] }
+ * 点餐者 / 做饭者由服务端根据 role_mode 推导，不信任客户端传入的用户 ID。
  */
 export function createOrder(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
+  const { coupleSpaceId, partnerId } = requireCoupleSpace(req);
+  const userId = requireUserId(req);
 
-  const userId = req.user?.userId;
-  if (!userId) {
-    res.status(401).json({ success: false, message: '未认证' });
-    return;
-  }
-
-  const { role_mode, diner_user_id, cook_user_id } = req.body as {
-    role_mode?: string;
-    diner_user_id?: number;
-    cook_user_id?: number;
-  };
-
-  if (!role_mode || !VALID_ROLE_MODES.includes(role_mode as (typeof VALID_ROLE_MODES)[number])) {
-    res.status(400).json({ success: false, message: '无效的角色模式' });
-    return;
-  }
+  const { role_mode: roleMode, items: rawItems } = req.body as { role_mode?: unknown; items?: unknown };
+  if (!isRoleMode(roleMode)) throw new HttpError(400, '无效的角色模式');
+  const items = rawItems === undefined ? [] : parseItems(rawItems);
 
   const db = getDb();
 
-  // Check for existing incomplete order in this couple space
   const existing = db.prepare(
-    `SELECT order_id FROM orders WHERE couple_space_id = ? AND status IN (${INCOMPLETE_STATUSES.map(() => '?').join(',')})`
-  ).get(coupleSpaceId, ...INCOMPLETE_STATUSES) as OrderRow | undefined;
-
+    `SELECT order_id FROM orders WHERE couple_space_id = ? AND ${ACTIVE_STATUS_SQL}`
+  ).get(coupleSpaceId) as { order_id: number } | undefined;
   if (existing) {
-    res.status(400).json({
-      success: false,
-      message: '当前已有进行中的订单，请先完成或取消后再创建新订单',
-      data: { orderId: existing.order_id },
+    throw new HttpError(400, '当前已有进行中的订单，请先完成或取消后再创建新订单', {
+      orderId: existing.order_id,
     });
-    return;
   }
 
-  const result = db.prepare(
-    'INSERT INTO orders (couple_space_id, creator_user_id, diner_user_id, cook_user_id, role_mode) VALUES (?, ?, ?, ?, ?)'
-  ).run(
-    coupleSpaceId,
-    userId,
-    diner_user_id ?? null,
-    cook_user_id ?? null,
-    role_mode
-  );
+  const { dinerId, cookId } = resolveRoles(roleMode, userId, partnerId);
 
-  const orderId = result.lastInsertRowid;
+  // 订单和菜品一起写入，任何一步失败都不会留下空订单
+  const orderId = db.transaction(() => {
+    const result = db.prepare(
+      'INSERT INTO orders (couple_space_id, creator_user_id, diner_user_id, cook_user_id, role_mode) VALUES (?, ?, ?, ?, ?)'
+    ).run(coupleSpaceId, userId, dinerId, cookId, roleMode);
+    const id = Number(result.lastInsertRowid);
+    if (items.length > 0) replaceOrderItems(db, id, coupleSpaceId, items);
+    return id;
+  })();
 
-  res.status(201).json({
-    success: true,
-    data: {
-      orderId,
-      roleMode: role_mode,
-      status: 'draft',
-    },
-  });
+  sendData(res, buildOrderResponse(db, findOrder(db, orderId, coupleSpaceId)), 201);
 }
 
 /**
@@ -129,165 +165,36 @@ export function createOrder(req: Request, res: Response): void {
  * Get the current incomplete order for the couple space, with full details.
  */
 export function getCurrentOrder(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
+  const { coupleSpaceId } = requireCoupleSpace(req);
   const db = getDb();
 
   const order = db.prepare(
-    `SELECT * FROM orders WHERE couple_space_id = ? AND status IN (${INCOMPLETE_STATUSES.map(() => '?').join(',')}) ORDER BY created_at DESC LIMIT 1`
-  ).get(coupleSpaceId, ...INCOMPLETE_STATUSES) as OrderRow | undefined;
+    `SELECT * FROM orders WHERE couple_space_id = ? AND ${ACTIVE_STATUS_SQL} ORDER BY order_id DESC LIMIT 1`
+  ).get(coupleSpaceId) as OrderRow | undefined;
 
-  if (!order) {
-    res.json({ success: true, data: null });
-    return;
-  }
-
-  res.json({
-    success: true,
-    data: buildOrderResponse(db, order),
-  });
+  sendData(res, order ? buildOrderResponse(db, order) : null);
 }
 
 /**
- * PATCH /api/orders/:id/items
- * Update the dish list for a draft order.
+ * PUT|PATCH /api/orders/:id/items
+ * Replace the dish list of a draft order.
  * Body: { items: [{ dish_id, quantity, notes? }] }
- * Replaces all order_items, then regenerates shopping_items and order_cooking_steps.
  */
 export function updateOrderItems(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
-
-  const { items } = req.body as {
-    items?: { dish_id: number; quantity: number; notes?: string }[];
-  };
-
-  if (!Array.isArray(items) || items.length === 0) {
-    res.status(400).json({ success: false, message: 'items 不能为空数组' });
-    return;
-  }
-
-  for (const item of items) {
-    if (!item.dish_id || !Number.isInteger(item.dish_id)) {
-      res.status(400).json({ success: false, message: '每个 item 必须有有效的 dish_id' });
-      return;
-    }
-    if (!item.quantity || !Number.isInteger(item.quantity) || item.quantity < 1) {
-      res.status(400).json({ success: false, message: '每个 item 必须有有效的 quantity (≥1)' });
-      return;
-    }
-  }
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const orderId = parseIdParam(req, '订单');
+  const items = parseItems((req.body as { items?: unknown }).items);
 
   const db = getDb();
+  const order = findOrder(db, orderId, coupleSpaceId);
+  if (order.status !== 'draft') throw new HttpError(400, '只能修改草稿状态的订单');
 
-  // Verify order exists, belongs to this couple space, and is in draft status
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
-  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
-
-  if (!order) {
-    res.status(404).json({ success: false, message: '订单不存在' });
-    return;
-  }
-
-  if (order.status !== 'draft') {
-    res.status(400).json({ success: false, message: '只能修改草稿状态的订单' });
-    return;
-  }
-
-  // Validate all dish_ids exist in this couple space
-  const dishIds = items.map((item) => item.dish_id);
-  const placeholders = dishIds.map(() => '?').join(',');
-  const validDishes = db.prepare(
-    `SELECT dish_id FROM dishes WHERE dish_id IN (${placeholders}) AND couple_space_id = ?`
-  ).all(...dishIds, coupleSpaceId) as { dish_id: number }[];
-
-  if (validDishes.length !== dishIds.length) {
-    res.status(400).json({ success: false, message: '部分菜品不存在或不属于当前情侣空间' });
-    return;
-  }
-
-  // Use a transaction to replace items, shopping items, and cooking steps atomically
-  const transaction = db.transaction(() => {
-    // Delete existing order items, shopping items, and cooking steps
-    db.prepare('DELETE FROM order_items WHERE order_id = ?').run(orderId);
-    db.prepare('DELETE FROM shopping_items WHERE order_id = ?').run(orderId);
-    db.prepare('DELETE FROM order_cooking_steps WHERE order_id = ?').run(orderId);
-
-    // Insert new order items
-    const insertItem = db.prepare(
-      'INSERT INTO order_items (order_id, dish_id, quantity, notes) VALUES (?, ?, ?, ?)'
-    );
-
-    // Collect unique dish IDs for shopping items and cooking steps generation
-    const uniqueDishIds = [...new Set(dishIds)];
-
-    // Fetch dish names for shopping items
-    const dishNameMap = new Map<number, string>();
-    const dishRows = db.prepare(
-      `SELECT dish_id, name FROM dishes WHERE dish_id IN (${uniqueDishIds.map(() => '?').join(',')})`
-    ).all(...uniqueDishIds) as { dish_id: number; name: string }[];
-    for (const row of dishRows) {
-      dishNameMap.set(row.dish_id, row.name);
-    }
-
-    // Insert shopping items (one per dish: "[菜名]食材")
-    const insertShoppingItem = db.prepare(
-      'INSERT INTO shopping_items (order_id, name) VALUES (?, ?)'
-    );
-
-    // Fetch dish steps for cooking steps generation
-    const insertCookingStep = db.prepare(
-      'INSERT INTO order_cooking_steps (order_id, dish_id, step_number, description) VALUES (?, ?, ?, ?)'
-    );
-
-    for (const dishId of uniqueDishIds) {
-      const dishName = dishNameMap.get(dishId);
-      if (dishName) {
-        insertShoppingItem.run(orderId, `${dishName}食材`);
-      }
-
-      // Copy dish steps to order_cooking_steps
-      const steps = db.prepare(
-        'SELECT * FROM dish_steps WHERE dish_id = ? ORDER BY step_number'
-      ).all(dishId) as DishStepRow[];
-
-      for (const step of steps) {
-        insertCookingStep.run(orderId, dishId, step.step_number, step.description);
-      }
-    }
-
-    // Insert order items
-    for (const item of items) {
-      insertItem.run(orderId, item.dish_id, item.quantity, item.notes ?? '');
-    }
-
-    // Update order's updated_at
+  db.transaction(() => {
+    replaceOrderItems(db, orderId, coupleSpaceId, items);
     db.prepare("UPDATE orders SET updated_at = datetime('now') WHERE order_id = ?").run(orderId);
-  });
+  })();
 
-  transaction();
-
-  // Fetch updated order for response
-  const updatedOrder = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as OrderRow;
-
-  res.json({
-    success: true,
-    data: buildOrderResponse(db, updatedOrder),
-  });
+  sendData(res, buildOrderResponse(db, findOrder(db, orderId, coupleSpaceId)));
 }
 
 /**
@@ -295,58 +202,18 @@ export function updateOrderItems(req: Request, res: Response): void {
  * Get completed orders for the couple space.
  */
 export function getOrderHistory(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
+  const { coupleSpaceId } = requireCoupleSpace(req);
   const db = getDb();
 
   const orders = db.prepare(
-    "SELECT * FROM orders WHERE couple_space_id = ? AND status = 'completed' ORDER BY completed_at DESC"
+    "SELECT * FROM orders WHERE couple_space_id = ? AND status = 'completed' ORDER BY completed_at DESC, order_id DESC"
   ).all(coupleSpaceId) as OrderRow[];
+  const itemsByOrder = loadOrderItems(db, orders.map((o) => o.order_id));
 
-  const history = orders.map((order) => {
-    const items = db.prepare(
-      `SELECT oi.*, d.name as dish_name, d.description as dish_description,
-              d.image_url as dish_image_url, d.category, d.difficulty, d.cooking_time
-       FROM order_items oi
-       JOIN dishes d ON oi.dish_id = d.dish_id
-       WHERE oi.order_id = ?`
-    ).all(order.order_id) as (OrderItemRow & {
-      dish_name: string;
-      dish_description: string;
-      dish_image_url: string;
-      category: string;
-      difficulty: string;
-      cooking_time: number;
-    })[];
-
-    return {
-      orderId: order.order_id,
-      roleMode: order.role_mode,
-      status: order.status,
-      createdAt: order.created_at,
-      completedAt: order.completed_at,
-      items: items.map((item) => ({
-        itemId: item.item_id,
-        dishId: item.dish_id,
-        quantity: item.quantity,
-        notes: item.notes,
-        dish: {
-          name: item.dish_name,
-          description: item.dish_description,
-          imageUrl: item.dish_image_url,
-          category: item.category,
-          difficulty: item.difficulty,
-          cookingTime: item.cooking_time,
-        },
-      })),
-    };
-  });
-
-  res.json({ success: true, data: history });
+  sendData(res, orders.map((order) => ({
+    ...toOrderSummary(order),
+    items: itemsByOrder.get(order.order_id) ?? [],
+  })));
 }
 
 /**
@@ -354,466 +221,182 @@ export function getOrderHistory(req: Request, res: Response): void {
  * Get full order details by ID.
  */
 export function getOrderById(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
-
+  const { coupleSpaceId } = requireCoupleSpace(req);
   const db = getDb();
-
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
-  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
-
-  if (!order) {
-    res.status(404).json({ success: false, message: '订单不存在' });
-    return;
-  }
-
-  res.json({
-    success: true,
-    data: buildOrderResponse(db, order),
-  });
+  sendData(res, buildOrderResponse(db, findOrder(db, parseIdParam(req, '订单'), coupleSpaceId)));
 }
 
-/**
- * POST /api/orders/:id/submit
- * Transition order from draft → pending_confirm.
- */
-export function submitOrder(req: Request, res: Response): void {
-  transitionOrderStatus(req, res, 'draft', 'pending_confirm');
+interface Transition {
+  from: OrderStatus[];
+  to: OrderStatus;
+  /** 额外校验，不通过时抛出 HttpError */
+  guard?: (order: OrderRow, userId: number, db: Database.Database) => void;
 }
 
-/**
- * POST /api/orders/:id/confirm
- * Transition order from pending_confirm → waiting_shopping.
- */
-export function confirmOrder(req: Request, res: Response): void {
-  transitionOrderStatus(req, res, 'pending_confirm', 'waiting_shopping');
+/** 只有做饭的人可以操作；「一起做」时 cook_user_id 为 null，双方都可以 */
+function requireCook(order: OrderRow, userId: number): void {
+  if (order.cook_user_id !== null && order.cook_user_id !== userId) {
+    throw new HttpError(403, '只有本餐做饭的人可以执行此操作');
+  }
 }
 
-/**
- * POST /api/orders/:id/start-cooking
- * Transition order from waiting_shopping → cooking.
- */
-export function startCooking(req: Request, res: Response): void {
-  transitionOrderStatus(req, res, 'waiting_shopping', 'cooking');
+function requireDishes(order: OrderRow, _userId: number, db: Database.Database): void {
+  if (!db.prepare('SELECT 1 FROM order_items WHERE order_id = ?').get(order.order_id)) {
+    throw new HttpError(400, '订单里还没有菜品，请先选菜');
+  }
 }
 
-/**
- * POST /api/orders/:id/complete
- * Transition order from cooking → completed, record completed_at.
- */
-export function completeOrder(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
+/** 生成一个订单状态流转的处理函数 */
+function transition({ from, to, guard }: Transition) {
+  return (req: Request, res: Response): void => {
+    const { coupleSpaceId } = requireCoupleSpace(req);
+    const userId = requireUserId(req);
+    const orderId = parseIdParam(req, '订单');
 
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
+    const db = getDb();
+    const order = findOrder(db, orderId, coupleSpaceId);
+    if (!from.includes(order.status)) {
+      throw new HttpError(400, `订单当前为「${STATUS_LABELS[order.status]}」，无法执行此操作`);
+    }
+    guard?.(order, userId, db);
 
-  const db = getDb();
+    db.transaction(() => {
+      db.prepare(
+        `UPDATE orders SET status = ?, updated_at = datetime('now')
+         ${to === 'completed' ? ", completed_at = datetime('now')" : ''}
+         WHERE order_id = ?`
+      ).run(to, orderId);
 
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
-  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
+      // 进入不可切换角色的状态后，未处理的切换请求随之失效
+      if (!SWITCHABLE_STATUSES.includes(to)) {
+        db.prepare(
+          "UPDATE role_switch_requests SET status = 'rejected' WHERE order_id = ? AND status = 'pending'"
+        ).run(orderId);
+      }
+    })();
 
-  if (!order) {
-    res.status(404).json({ success: false, message: '订单不存在' });
-    return;
-  }
-
-  if (order.status !== 'cooking') {
-    res.status(400).json({
-      success: false,
-      message: `当前状态为 ${order.status}，只有 cooking 状态可以完成`,
-    });
-    return;
-  }
-
-  db.prepare(
-    "UPDATE orders SET status = 'completed', completed_at = datetime('now'), updated_at = datetime('now') WHERE order_id = ?"
-  ).run(orderId);
-
-  const updatedOrder = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as OrderRow;
-
-  res.json({
-    success: true,
-    data: buildOrderResponse(db, updatedOrder),
-  });
+    sendData(res, buildOrderResponse(db, findOrder(db, orderId, coupleSpaceId)));
+  };
 }
 
-/**
- * Generic status transition helper.
- * Validates current status matches `from`, then transitions to `to`.
- */
-function transitionOrderStatus(
-  req: Request,
-  res: Response,
-  from: string,
-  to: string,
-): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
+/** POST /api/orders/:id/submit — draft → pending_confirm */
+export const submitOrder = transition({ from: ['draft'], to: 'pending_confirm', guard: requireDishes });
 
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
+/** POST /api/orders/:id/confirm — pending_confirm → waiting_shopping（做饭者） */
+export const confirmOrder = transition({ from: ['pending_confirm'], to: 'waiting_shopping', guard: requireCook });
 
-  const db = getDb();
+/** POST /api/orders/:id/start-cooking — waiting_shopping → cooking（做饭者） */
+export const startCooking = transition({ from: ['waiting_shopping'], to: 'cooking', guard: requireCook });
 
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
-  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
+/** POST /api/orders/:id/complete — cooking → completed, records completed_at */
+export const completeOrder = transition({ from: ['cooking'], to: 'completed' });
 
-  if (!order) {
-    res.status(404).json({ success: false, message: '订单不存在' });
-    return;
-  }
-
-  if (order.status !== from) {
-    res.status(400).json({
-      success: false,
-      message: `当前状态为 ${order.status}，只有 ${from} 状态可以执行此操作`,
-    });
-    return;
-  }
-
-  db.prepare(
-    "UPDATE orders SET status = ?, updated_at = datetime('now') WHERE order_id = ?"
-  ).run(to, orderId);
-
-  const updatedOrder = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as OrderRow;
-
-  res.json({
-    success: true,
-    data: buildOrderResponse(db, updatedOrder),
-  });
-}
+/** POST /api/orders/:id/cancel — 任意进行中的状态 → cancelled */
+export const cancelOrder = transition({ from: ACTIVE_STATUSES, to: 'cancelled' });
 
 /**
  * POST /api/orders/:id/role-switch/request
- * Request a role mode switch for an order.
- * Body: { requested_role_mode, to_user_id }
+ * Ask the partner to approve a role mode switch.
+ * Body: { requested_role_mode } — 以发起人的视角描述
  */
 export function requestRoleSwitch(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
+  const { coupleSpaceId, partnerId } = requireCoupleSpace(req);
+  const userId = requireUserId(req);
+  const orderId = parseIdParam(req, '订单');
 
-  const userId = req.user?.userId;
-  if (!userId) {
-    res.status(401).json({ success: false, message: '未认证' });
-    return;
-  }
-
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
-
-  const { requested_role_mode, to_user_id } = req.body as {
-    requested_role_mode?: string;
-    to_user_id?: number;
-  };
-
-  if (!requested_role_mode || !VALID_ROLE_MODES.includes(requested_role_mode as (typeof VALID_ROLE_MODES)[number])) {
-    res.status(400).json({ success: false, message: '无效的角色模式' });
-    return;
-  }
-
-  if (!to_user_id || !Number.isInteger(to_user_id)) {
-    res.status(400).json({ success: false, message: '缺少目标用户 ID' });
-    return;
-  }
+  const { requested_role_mode: requestedMode } = req.body as { requested_role_mode?: unknown };
+  if (!isRoleMode(requestedMode)) throw new HttpError(400, '无效的角色模式');
 
   const db = getDb();
+  const order = findOrder(db, orderId, coupleSpaceId);
 
-  // Verify order exists and belongs to couple space
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
-  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
+  if (!SWITCHABLE_STATUSES.includes(order.status)) {
+    throw new HttpError(400, '开始做饭后不能再切换角色');
+  }
+  // 切换需要另一半同意，确认人固定为另一半，不接受客户端指定（否则可以自己批准自己）
+  if (partnerId === null) throw new HttpError(400, '另一半还没有加入，无法发起切换');
 
-  if (!order) {
-    res.status(404).json({ success: false, message: '订单不存在' });
-    return;
+  // 比较实际分工而不是模式名：同一个模式名对两个人的含义正好相反
+  const target = resolveRoles(requestedMode, userId, partnerId);
+  if (
+    target.dinerId === order.diner_user_id &&
+    target.cookId === order.cook_user_id &&
+    toCreatorView(requestedMode, userId, order) === order.role_mode
+  ) {
+    throw new HttpError(400, '请求的角色模式与当前相同');
   }
 
-  // Only allow role switch before cooking starts
-  if (order.status === 'completed' || order.status === 'cancelled') {
-    res.status(400).json({ success: false, message: '已完成或已取消的订单不能切换角色' });
-    return;
-  }
-
-  // Cannot request if current role mode is the same
-  if (order.role_mode === requested_role_mode) {
-    res.status(400).json({ success: false, message: '请求的角色模式与当前相同' });
-    return;
-  }
-
-  // Check for existing pending switch request on this order
-  const existingPending = db.prepare(
-    "SELECT request_id FROM role_switch_requests WHERE order_id = ? AND status = 'pending'"
-  ).get(orderId) as { request_id: number } | undefined;
-
-  if (existingPending) {
-    res.status(400).json({ success: false, message: '该订单已有待处理的角色切换请求' });
-    return;
+  if (findPendingSwitch(db, orderId)) {
+    throw new HttpError(400, '该订单已有待处理的角色切换请求');
   }
 
   const result = db.prepare(
     'INSERT INTO role_switch_requests (order_id, from_user_id, to_user_id, current_role_mode, requested_role_mode) VALUES (?, ?, ?, ?, ?)'
-  ).run(orderId, userId, to_user_id, order.role_mode, requested_role_mode);
+  ).run(orderId, userId, partnerId, order.role_mode, requestedMode);
 
-  res.status(201).json({
-    success: true,
-    data: {
-      requestId: result.lastInsertRowid,
-      orderId,
-      fromUserId: userId,
-      toUserId: to_user_id,
-      currentRoleMode: order.role_mode,
-      requestedRoleMode: requested_role_mode,
-      status: 'pending',
-    },
-  });
+  sendData(res, {
+    requestId: Number(result.lastInsertRowid),
+    orderId,
+    fromUserId: userId,
+    toUserId: partnerId,
+    currentRoleMode: order.role_mode,
+    requestedRoleMode: requestedMode,
+    status: 'pending',
+  }, 201);
 }
 
-/**
- * POST /api/orders/:id/role-switch/confirm
- * Confirm a pending role switch request. Updates the order's role_mode and diner/cook.
- */
+/** orders.role_mode 始终以订单创建者的视角存储；另一方描述的模式需要对调 */
+function toCreatorView(mode: RoleMode, actorId: number, order: OrderRow): RoleMode {
+  if (actorId === order.creator_user_id) return mode;
+  if (mode === 'self_order_partner_cook') return 'partner_order_self_cook';
+  if (mode === 'partner_order_self_cook') return 'self_order_partner_cook';
+  return mode;
+}
+
+/** POST /api/orders/:id/role-switch/confirm — 同意切换并更新订单角色 */
 export function confirmRoleSwitch(req: Request, res: Response): void {
   resolveRoleSwitch(req, res, 'approved');
 }
 
-/**
- * POST /api/orders/:id/role-switch/reject
- * Reject a pending role switch request.
- */
+/** POST /api/orders/:id/role-switch/reject — 拒绝切换 */
 export function rejectRoleSwitch(req: Request, res: Response): void {
   resolveRoleSwitch(req, res, 'rejected');
 }
 
-function resolveRoleSwitch(req: Request, res: Response, newStatus: 'approved' | 'rejected'): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
-  const userId = req.user?.userId;
-  if (!userId) {
-    res.status(401).json({ success: false, message: '未认证' });
-    return;
-  }
-
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
+function resolveRoleSwitch(req: Request, res: Response, decision: 'approved' | 'rejected'): void {
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const userId = requireUserId(req);
+  const orderId = parseIdParam(req, '订单');
 
   const db = getDb();
+  const order = findOrder(db, orderId, coupleSpaceId);
 
-  // Find the pending request for this order
-  const switchRequest = db.prepare(
-    'SELECT * FROM role_switch_requests WHERE order_id = ? AND status = \'pending\''
-  ).get(orderId) as {
-    request_id: number;
-    order_id: number;
-    from_user_id: number;
-    to_user_id: number;
-    current_role_mode: string;
-    requested_role_mode: string;
-    status: string;
-    created_at: string;
-  } | undefined;
-
-  if (!switchRequest) {
-    res.status(404).json({ success: false, message: '没有待处理的角色切换请求' });
-    return;
+  const pending = findPendingSwitch(db, orderId);
+  if (!pending) throw new HttpError(404, '没有待处理的角色切换请求');
+  if (userId !== pending.to_user_id) {
+    throw new HttpError(403, '只有被请求的用户才能确认或拒绝');
+  }
+  if (decision === 'approved' && !SWITCHABLE_STATUSES.includes(order.status)) {
+    throw new HttpError(400, '开始做饭后不能再切换角色');
   }
 
-  // Only the target user (to_user_id) can confirm/reject
-  if (userId !== switchRequest.to_user_id) {
-    res.status(403).json({ success: false, message: '只有被请求的用户才能确认或拒绝' });
-    return;
-  }
+  db.transaction(() => {
+    db.prepare('UPDATE role_switch_requests SET status = ? WHERE request_id = ?')
+      .run(decision, pending.request_id);
 
-  if (newStatus === 'approved') {
-    // Use a transaction to update both the request and the order
-    const transaction = db.transaction(() => {
-      db.prepare(
-        "UPDATE role_switch_requests SET status = 'approved' WHERE request_id = ?"
-      ).run(switchRequest.request_id);
-
-      // Compute new diner/cook based on requested role mode
-      const coupleSpace = db.prepare(
-        'SELECT user1_id, user2_id FROM couple_spaces WHERE couple_space_id = ?'
-      ).get(coupleSpaceId) as { user1_id: number; user2_id: number } | undefined;
-
-      if (!coupleSpace) {
-        throw new Error('情侣空间不存在');
-      }
-
-      const requesterId = switchRequest.from_user_id;
-      const partnerId = switchRequest.to_user_id;
-
-      let newDinerId: number | null = null;
-      let newCookId: number | null = null;
-
-      switch (switchRequest.requested_role_mode) {
-        case 'self_order_partner_cook':
-          newDinerId = requesterId;
-          newCookId = partnerId;
-          break;
-        case 'partner_order_self_cook':
-          newDinerId = partnerId;
-          newCookId = requesterId;
-          break;
-        case 'together':
-          newDinerId = null;
-          newCookId = null;
-          break;
-        case 'self_order_self_cook':
-          newDinerId = requesterId;
-          newCookId = requesterId;
-          break;
-      }
-
+    if (decision === 'approved') {
+      const { dinerId, cookId } = resolveRoles(
+        pending.requested_role_mode, pending.from_user_id, pending.to_user_id,
+      );
       db.prepare(
         "UPDATE orders SET role_mode = ?, diner_user_id = ?, cook_user_id = ?, updated_at = datetime('now') WHERE order_id = ?"
-      ).run(switchRequest.requested_role_mode, newDinerId, newCookId, orderId);
-    });
+      ).run(toCreatorView(pending.requested_role_mode, pending.from_user_id, order), dinerId, cookId, orderId);
+    }
+  })();
 
-    transaction();
-  } else {
-    db.prepare(
-      "UPDATE role_switch_requests SET status = 'rejected' WHERE request_id = ?"
-    ).run(switchRequest.request_id);
-  }
-
-  // Fetch updated order for response
-  const updatedOrder = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as OrderRow;
-
-  res.json({
-    success: true,
-    data: {
-      requestId: switchRequest.request_id,
-      status: newStatus,
-      order: buildOrderResponse(db, updatedOrder),
-    },
+  sendData(res, {
+    requestId: pending.request_id,
+    status: decision,
+    order: buildOrderResponse(db, findOrder(db, orderId, coupleSpaceId)),
   });
-}
-
-function buildOrderResponse(db: ReturnType<typeof getDb>, order: OrderRow) {
-  // Fetch order items with dish info
-  const items = db.prepare(
-    `SELECT oi.*, d.name as dish_name, d.description as dish_description,
-            d.image_url as dish_image_url, d.category, d.difficulty, d.cooking_time
-     FROM order_items oi
-     JOIN dishes d ON oi.dish_id = d.dish_id
-     WHERE oi.order_id = ?`
-  ).all(order.order_id) as (OrderItemRow & {
-    dish_name: string;
-    dish_description: string;
-    dish_image_url: string;
-    category: string;
-    difficulty: string;
-    cooking_time: number;
-  })[];
-
-  // Fetch shopping items
-  const shoppingItems = db.prepare(
-    'SELECT * FROM shopping_items WHERE order_id = ? ORDER BY created_at ASC'
-  ).all(order.order_id) as ShoppingItemRow[];
-
-  // Fetch cooking steps
-  const cookingSteps = db.prepare(
-    `SELECT * FROM order_cooking_steps WHERE order_id = ? ORDER BY dish_id, step_number`
-  ).all(order.order_id) as CookingStepRow[];
-
-  // Fetch pending role switch request (if any)
-  const pendingSwitch = db.prepare(
-    "SELECT request_id, from_user_id, to_user_id, current_role_mode, requested_role_mode, status, created_at FROM role_switch_requests WHERE order_id = ? AND status = 'pending' LIMIT 1"
-  ).get(order.order_id) as {
-    request_id: number;
-    from_user_id: number;
-    to_user_id: number;
-    current_role_mode: string;
-    requested_role_mode: string;
-    status: string;
-    created_at: string;
-  } | undefined;
-
-  return {
-    orderId: order.order_id,
-    coupleSpaceId: order.couple_space_id,
-    creatorUserId: order.creator_user_id,
-    dinerUserId: order.diner_user_id,
-    cookUserId: order.cook_user_id,
-    roleMode: order.role_mode,
-    status: order.status,
-    createdAt: order.created_at,
-    updatedAt: order.updated_at,
-    completedAt: order.completed_at,
-    pendingRoleSwitchRequest: pendingSwitch ? {
-      requestId: pendingSwitch.request_id,
-      fromUserId: pendingSwitch.from_user_id,
-      toUserId: pendingSwitch.to_user_id,
-      currentRoleMode: pendingSwitch.current_role_mode,
-      requestedRoleMode: pendingSwitch.requested_role_mode,
-      status: pendingSwitch.status,
-      createdAt: pendingSwitch.created_at,
-    } : null,
-    items: items.map((item) => ({
-      itemId: item.item_id,
-      dishId: item.dish_id,
-      quantity: item.quantity,
-      notes: item.notes,
-      dish: {
-        name: item.dish_name,
-        description: item.dish_description,
-        imageUrl: item.dish_image_url,
-        category: item.category,
-        difficulty: item.difficulty,
-        cookingTime: item.cooking_time,
-      },
-    })),
-    shoppingItems: shoppingItems.map((si) => ({
-      itemId: si.item_id,
-      name: si.name,
-      checked: si.checked === 1,
-      createdAt: si.created_at,
-    })),
-    cookingSteps: cookingSteps.map((cs) => ({
-      stepId: cs.step_id,
-      dishId: cs.dish_id,
-      stepNumber: cs.step_number,
-      description: cs.description,
-      checked: cs.checked === 1,
-      checkedAt: cs.checked_at,
-    })),
-  };
 }

@@ -1,140 +1,145 @@
 <template>
-  <view class="page">
-    <!-- Header -->
-    <view class="header">
-      <text class="title">我的订单</text>
+  <view class="ui-page">
+    <view class="current">
+      <MealCard
+        v-if="currentOrder"
+        :order="currentOrder"
+        :current-user-id="currentUserId"
+        @select="goDetail"
+      />
+      <view
+        v-else
+        class="ui-card empty"
+      >
+        <image
+          class="empty-icon"
+          src="/static/icon/empty.png"
+          mode="aspectFit"
+        />
+        <text class="ui-hint">{{ emptyCurrentText }}</text>
+        <view
+          v-if="loaded"
+          class="ui-btn primary create-btn"
+          @tap="goCreate"
+        >
+          <text>去点菜</text>
+        </view>
+      </view>
     </view>
 
-    <!-- Current Order Card -->
-    <view class="section">
-      <view class="section-title">
-        <text class="section-title-text">当前订单</text>
-      </view>
-      <view class="order-card">
-        <view class="order-status-bar">
-          <view class="status-dot" />
-          <view class="status-line" />
-          <view class="status-dot inactive" />
-          <view class="status-line" />
-          <view class="status-dot inactive" />
-          <view class="status-line" />
-          <view class="status-dot inactive" />
-        </view>
-        <view class="order-content">
-          <view class="order-placeholder-skeleton" />
-          <view class="order-placeholder-skeleton short" />
-        </view>
-      </view>
-    </view>
-
-    <!-- History Section -->
-    <view class="section">
-      <view class="section-title">
-        <text class="section-title-text">历史订单</text>
-      </view>
-      <view class="empty-state">
-        <text class="empty-text">暂无历史订单</text>
+    <view class="ui-section">
+      <text class="ui-h2">历史订单</text>
+      <text
+        v-if="historyOrders.length === 0"
+        class="ui-hint"
+      >
+        {{ loaded ? '暂无历史订单' : '加载中...' }}
+      </text>
+      <view
+        v-for="order in historyOrders"
+        :key="order.orderId"
+        class="history-row"
+      >
+        <OrderCard
+          :order="order"
+          :current-user-id="currentUserId"
+          @select="goDetail"
+        />
       </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-// 订单页 - 将在后续用户故事中实现完整功能
+import { computed, ref } from 'vue'
+import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { getCurrentOrder, getOrderHistory } from '../../api/order'
+import type { OrderDetail, OrderHistoryItem } from '../../api/order'
+import MealCard from '../../components/MealCard.vue'
+import OrderCard from '../../components/OrderCard.vue'
+import { useUserStore } from '../../stores/user'
+import { usePolling } from '../../utils/polling'
+
+const userStore = useUserStore()
+
+const currentOrder = ref<OrderDetail | null>(null)
+const historyOrders = ref<OrderHistoryItem[]>([])
+const loaded = ref(false)
+
+const currentUserId = computed(() => userStore.profile?.userId ?? 0)
+const emptyCurrentText = computed(() => (loaded.value ? '现在没有进行中的订单' : '加载中...'))
+
+async function loadOrders() {
+  try {
+    const [current, history] = await Promise.all([
+      getCurrentOrder(),
+      getOrderHistory(),
+      userStore.ensureLoaded(),
+    ])
+    if (!current.success || !history.success) {
+      uni.showToast({ title: current.message || history.message || '加载失败', icon: 'none' })
+      return
+    }
+    currentOrder.value = current.data ?? null
+    historyOrders.value = history.data ?? []
+    loaded.value = true
+  } catch {
+    uni.showToast({ title: '加载失败，请下拉重试', icon: 'none' })
+  }
+}
+
+function goDetail(orderId: number) {
+  uni.navigateTo({ url: `/pages/order/detail?id=${orderId}` })
+}
+
+function goCreate() {
+  uni.switchTab({ url: '/pages/index/index' })
+}
+
+// 每次切回来都刷新，这样能看到另一半的操作
+onShow(loadOrders)
+
+usePolling(async () => {
+  const res = await getCurrentOrder()
+  if (!res.success) return
+  const latest = res.data ?? null
+  if (latest?.orderId === currentOrder.value?.orderId) {
+    currentOrder.value = latest
+  } else {
+    // 新下了一单，或当前订单已结束，历史订单也要一起更新
+    await loadOrders()
+  }
+})
+
+onPullDownRefresh(async () => {
+  await loadOrders()
+  uni.stopPullDownRefresh()
+})
 </script>
 
 <style scoped>
-.page {
-  min-height: 100vh;
-  background-color: #f5f5f5;
+.current {
+  margin-bottom: 36rpx;
 }
 
-.header {
-  padding: 30rpx;
-  background-color: #fff;
-  margin-bottom: 20rpx;
+.empty-icon {
+  width: 112rpx;
+  height: 112rpx;
 }
 
-.title {
-  font-size: 40rpx;
-  font-weight: bold;
-  color: #333;
-  display: block;
-}
-
-.section {
-  margin-bottom: 20rpx;
-}
-
-.section-title {
-  padding: 20rpx 30rpx 10rpx;
-}
-
-.section-title-text {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333;
-}
-
-.order-card {
-  margin: 0 30rpx;
-  padding: 30rpx;
-  background-color: #fff;
-  border-radius: 16rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.order-status-bar {
+.empty {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  margin-bottom: 30rpx;
-  padding: 0 20rpx;
+  gap: 20rpx;
+  padding: 40rpx 32rpx;
 }
 
-.status-dot {
-  width: 24rpx;
-  height: 24rpx;
-  border-radius: 50%;
-  background-color: #ff6b81;
-  flex-shrink: 0;
+.create-btn {
+  width: 280rpx;
 }
 
-.status-dot.inactive {
-  background-color: #e0e0e0;
-}
-
-.status-line {
-  flex: 1;
-  height: 4rpx;
-  background-color: #e0e0e0;
-  margin: 0 4rpx;
-}
-
-.order-content {
-  padding: 10rpx 0;
-}
-
-.order-placeholder-skeleton {
-  height: 28rpx;
-  background-color: #f0f0f0;
-  border-radius: 8rpx;
-  margin-bottom: 16rpx;
-}
-
-.order-placeholder-skeleton.short {
-  width: 60%;
-  height: 22rpx;
-}
-
-.empty-state {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 200rpx;
-}
-
-.empty-text {
-  font-size: 28rpx;
-  color: #ccc;
+.history-row {
+  margin-bottom: 20rpx;
 }
 </style>

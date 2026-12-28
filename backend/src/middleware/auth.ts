@@ -1,7 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET ?? 'dev-secret-change-in-production';
+import { config } from '../config';
 
 export interface JwtPayload {
   userId: number;
@@ -26,7 +25,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
 
   const token = authHeader.slice(7); // Remove 'Bearer '
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
+    const decoded = jwt.verify(token, config.jwtSecret) as JwtPayload;
     req.user = { userId: decoded.userId };
     next();
   } catch {
@@ -35,5 +34,5 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
 }
 
 export function generateToken(userId: number): string {
-  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: '30d' });
+  return jwt.sign({ userId }, config.jwtSecret, { expiresIn: '30d' });
 }

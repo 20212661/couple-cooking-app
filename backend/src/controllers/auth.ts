@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
 import { generateToken } from '../middleware/auth';
+import { HttpError, sendData } from '../utils/http';
+import { code2OpenId } from '../utils/wechat';
 
 interface UserRow {
   user_id: number;
@@ -11,50 +13,30 @@ interface UserRow {
 }
 
 /**
- * Mock WeChat code2session for development.
- * In production, this would call https://api.weixin.qq.com/sns/jscode2session
- * with the appid, secret, and code to exchange for openid + session_key.
+ * POST /api/auth/wechat-login
+ * Exchange a wx.login code for a token, creating the user on first login.
  */
-function mockCode2Session(code: string): { openid: string } {
-  // In dev mode, use the code itself as openid for testing
-  return { openid: `dev_${code}` };
-}
-
-export function wechatLogin(req: Request, res: Response): void {
-  const { code } = req.body as { code?: string };
-  if (!code) {
-    res.status(400).json({ success: false, message: '缺少 code 参数' });
-    return;
+export async function wechatLogin(req: Request, res: Response): Promise<void> {
+  const { code } = req.body as { code?: unknown };
+  if (typeof code !== 'string' || !code) {
+    throw new HttpError(400, '缺少 code 参数');
   }
 
-  // Exchange code for openid (mocked in dev)
-  const isDev = !process.env.WX_APPID || !process.env.WX_SECRET;
-  const { openid } = isDev ? mockCode2Session(code) : mockCode2Session(code);
+  const openid = await code2OpenId(code);
 
   const db = getDb();
+  db.prepare(
+    'INSERT INTO users (openid, nickname) VALUES (?, ?) ON CONFLICT(openid) DO NOTHING'
+  ).run(openid, `用户${Date.now().toString().slice(-6)}`);
+  const user = db.prepare('SELECT * FROM users WHERE openid = ?').get(openid) as UserRow;
 
-  // Find or create user
-  let user = db.prepare('SELECT * FROM users WHERE openid = ?').get(openid) as UserRow | undefined;
-
-  if (!user) {
-    db.prepare(
-      "INSERT INTO users (openid, nickname, avatar_url) VALUES (?, ?, ?)"
-    ).run(openid, `用户${Date.now().toString().slice(-6)}`, '');
-    user = db.prepare('SELECT * FROM users WHERE openid = ?').get(openid) as UserRow;
-  }
-
-  const token = generateToken(user.user_id);
-
-  res.json({
-    success: true,
-    data: {
-      token,
-      user: {
-        userId: user.user_id,
-        openid: user.openid,
-        nickname: user.nickname,
-        avatarUrl: user.avatar_url,
-      },
+  sendData(res, {
+    token: generateToken(user.user_id),
+    user: {
+      userId: user.user_id,
+      openid: user.openid,
+      nickname: user.nickname,
+      avatarUrl: user.avatar_url,
     },
   });
 }

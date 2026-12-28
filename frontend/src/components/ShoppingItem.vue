@@ -21,12 +21,12 @@
     <view class="item-content">
       <input
         v-if="editing"
+        v-model="editName"
         class="name-input"
-        :value="editName"
         :focus="true"
         confirm-type="done"
         @confirm="confirmEdit"
-        @blur="cancelEdit"
+        @blur="confirmEdit"
       >
       <text
         v-else
@@ -36,6 +36,12 @@
         {{ item.name }}
       </text>
     </view>
+
+    <ClaimTag
+      :assignee-user-id="item.assigneeUserId"
+      :locked="item.checked"
+      @claim="(claimed) => emit('claim', item, claimed)"
+    />
 
     <!-- Actions -->
     <view class="item-actions">
@@ -58,6 +64,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { ShoppingItemData } from '../api/shopping'
+import ClaimTag from './ClaimTag.vue'
 
 const props = defineProps<{
   item: ShoppingItemData
@@ -65,6 +72,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   toggle: [item: ShoppingItemData]
+  claim: [item: ShoppingItemData, claimed: boolean]
   delete: [item: ShoppingItemData]
   edit: [item: ShoppingItemData, name: string]
 }>()
@@ -77,15 +85,13 @@ function startEdit() {
   editing.value = true
 }
 
+// 键盘「完成」和失焦都会触发，只处理第一次
 function confirmEdit() {
+  if (!editing.value) return
   const name = editName.value.trim()
   editing.value = false
   if (!name || name === props.item.name) return
   emit('edit', props.item, name)
-}
-
-function cancelEdit() {
-  editing.value = false
 }
 </script>
 
@@ -93,36 +99,30 @@ function cancelEdit() {
 .shopping-item {
   display: flex;
   align-items: center;
-  padding: 20rpx 24rpx;
-  background-color: #fff;
-  border-radius: 16rpx;
-  gap: 16rpx;
-}
-
-.shopping-item.checked {
-  opacity: 0.6;
+  gap: 20rpx;
+  min-height: 96rpx;
 }
 
 .checkbox {
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 50%;
-  border: 3rpx solid #ddd;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  width: 48rpx;
+  height: 48rpx;
+  border: 1px solid var(--control);
+  border-radius: 50%;
 }
 
 .checkbox.active {
-  background-color: #ff6b81;
-  border-color: #ff6b81;
+  background-color: var(--done);
+  border-color: var(--done);
 }
 
 .check-icon {
-  font-size: 26rpx;
-  color: #fff;
-  font-weight: bold;
+  font-size: 28rpx;
+  color: #ffffff;
 }
 
 .item-content {
@@ -131,45 +131,39 @@ function cancelEdit() {
 }
 
 .item-name {
-  font-size: 28rpx;
-  color: #333;
+  font-size: 30rpx;
+  line-height: 1.5;
+  color: var(--ink);
 }
 
-.checked .item-name {
+.shopping-item.checked .item-name {
+  color: var(--ink-3);
   text-decoration: line-through;
-  color: #999;
 }
 
 .name-input {
-  font-size: 28rpx;
-  color: #333;
   padding: 4rpx 0;
-  border-bottom: 2rpx solid #ff6b81;
+  font-size: 30rpx;
+  color: var(--ink);
+  border-bottom: 1px solid var(--highlight);
 }
 
 .item-actions {
   display: flex;
-  gap: 8rpx;
   flex-shrink: 0;
+  margin-right: -16rpx;
 }
 
 .action-icon {
-  width: 52rpx;
-  height: 52rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12rpx;
-  background-color: #f5f5f5;
+  width: 64rpx;
+  height: 64rpx;
 }
 
 .action-text {
-  font-size: 28rpx;
-  color: #999;
-}
-
-.action-icon.delete .action-text {
-  color: #ff6b81;
-  font-size: 36rpx;
+  font-size: 30rpx;
+  color: var(--ink-3);
 }
 </style>

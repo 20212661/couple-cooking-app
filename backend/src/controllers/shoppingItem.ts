@@ -1,18 +1,54 @@
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
+import { parseClaimed, requireActiveOrder, setClaim } from '../models/claim';
+import { findOrder, type OrderStatus } from '../models/order';
+import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
 
 interface ShoppingItemRow {
   item_id: number;
   order_id: number;
   name: string;
   checked: number;
+  assignee_user_id: number | null;
   created_at: string;
 }
 
-interface OrderRow {
-  order_id: number;
-  couple_space_id: number;
-  status: string;
+const MAX_NAME_LENGTH = 50;
+
+function toShoppingItem(item: ShoppingItemRow) {
+  return {
+    itemId: item.item_id,
+    orderId: item.order_id,
+    name: item.name,
+    checked: item.checked === 1,
+    assigneeUserId: item.assignee_user_id,
+    createdAt: item.created_at,
+  };
+}
+
+function parseName(req: Request): string {
+  const { name } = req.body as { name?: unknown };
+  if (typeof name !== 'string' || !name.trim()) {
+    throw new HttpError(400, '购物项名称不能为空');
+  }
+  if (name.trim().length > MAX_NAME_LENGTH) {
+    throw new HttpError(400, `购物项名称不能超过 ${MAX_NAME_LENGTH} 字`);
+  }
+  return name.trim();
+}
+
+/** 取 :id 对应的购物项，并校验它属于当前情侣空间 */
+function findShoppingItem(req: Request): ShoppingItemRow & { order_status: OrderStatus } {
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const item = getDb().prepare(
+    `SELECT si.*, o.status AS order_status FROM shopping_items si
+     JOIN orders o ON si.order_id = o.order_id
+     WHERE si.item_id = ? AND o.couple_space_id = ?`
+  ).get(parseIdParam(req, '购物项'), coupleSpaceId) as
+    | (ShoppingItemRow & { order_status: OrderStatus })
+    | undefined;
+  if (!item) throw new HttpError(404, '购物项不存在');
+  return item;
 }
 
 /**
@@ -20,43 +56,14 @@ interface OrderRow {
  * Return all shopping items for an order.
  */
 export function getShoppingList(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
-
+  const { coupleSpaceId } = requireCoupleSpace(req);
   const db = getDb();
-
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
-  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
-
-  if (!order) {
-    res.status(404).json({ success: false, message: '订单不存在' });
-    return;
-  }
+  const order = findOrder(db, parseIdParam(req, '订单'), coupleSpaceId);
 
   const items = db.prepare(
-    'SELECT * FROM shopping_items WHERE order_id = ? ORDER BY created_at ASC'
-  ).all(orderId) as ShoppingItemRow[];
-
-  res.json({
-    success: true,
-    data: items.map((item) => ({
-      itemId: item.item_id,
-      orderId: item.order_id,
-      name: item.name,
-      checked: item.checked === 1,
-      createdAt: item.created_at,
-    })),
-  });
+    'SELECT * FROM shopping_items WHERE order_id = ? ORDER BY item_id'
+  ).all(order.order_id) as ShoppingItemRow[];
+  sendData(res, items.map(toShoppingItem));
 }
 
 /**
@@ -65,168 +72,58 @@ export function getShoppingList(req: Request, res: Response): void {
  * Body: { name: string }
  */
 export function addShoppingItem(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
-  const orderId = Number(req.params.id);
-  if (!orderId || !Number.isInteger(orderId)) {
-    res.status(400).json({ success: false, message: '无效的订单 ID' });
-    return;
-  }
-
-  const { name } = req.body as { name?: string };
-  if (!name || typeof name !== 'string' || name.trim().length === 0) {
-    res.status(400).json({ success: false, message: '购物项名称不能为空' });
-    return;
-  }
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const orderId = parseIdParam(req, '订单');
+  const name = parseName(req);
 
   const db = getDb();
+  findOrder(db, orderId, coupleSpaceId);
 
-  const order = db.prepare(
-    'SELECT * FROM orders WHERE order_id = ? AND couple_space_id = ?'
-  ).get(orderId, coupleSpaceId) as OrderRow | undefined;
-
-  if (!order) {
-    res.status(404).json({ success: false, message: '订单不存在' });
-    return;
-  }
-
-  const result = db.prepare(
-    'INSERT INTO shopping_items (order_id, name) VALUES (?, ?)'
-  ).run(orderId, name.trim());
-
-  res.status(201).json({
-    success: true,
-    data: {
-      itemId: result.lastInsertRowid,
-      orderId,
-      name: name.trim(),
-      checked: false,
-    },
-  });
+  const item = db.prepare(
+    'INSERT INTO shopping_items (order_id, name) VALUES (?, ?) RETURNING *'
+  ).get(orderId, name) as ShoppingItemRow;
+  sendData(res, toShoppingItem(item), 201);
 }
 
 /**
- * PATCH /api/shopping-items/:id/check
- * Toggle check/uncheck a shopping item.
+ * PUT|PATCH /api/shopping-items/:id/check
+ * Check/uncheck a shopping item.
  * Body: { checked: boolean }
  */
 export function checkShoppingItem(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
+  const { checked } = req.body as { checked?: unknown };
+  if (typeof checked !== 'boolean') throw new HttpError(400, 'checked 必须为布尔值');
 
-  const itemId = Number(req.params.id);
-  if (!itemId || !Number.isInteger(itemId)) {
-    res.status(400).json({ success: false, message: '无效的购物项 ID' });
-    return;
-  }
-
-  const { checked } = req.body as { checked?: boolean };
-  if (typeof checked !== 'boolean') {
-    res.status(400).json({ success: false, message: 'checked 必须为布尔值' });
-    return;
-  }
-
-  const db = getDb();
-
-  const item = db.prepare(
-    `SELECT si.* FROM shopping_items si
-     JOIN orders o ON si.order_id = o.order_id
-     WHERE si.item_id = ? AND o.couple_space_id = ?`
-  ).get(itemId, coupleSpaceId) as ShoppingItemRow | undefined;
-
-  if (!item) {
-    res.status(404).json({ success: false, message: '购物项不存在' });
-    return;
-  }
-
-  if (checked) {
-    db.prepare(
-      "UPDATE shopping_items SET checked = 1, created_at = created_at WHERE item_id = ?"
-    ).run(itemId);
-  } else {
-    db.prepare(
-      "UPDATE shopping_items SET checked = 0 WHERE item_id = ?"
-    ).run(itemId);
-  }
-
-  const updated = db.prepare(
-    'SELECT * FROM shopping_items WHERE item_id = ?'
-  ).get(itemId) as ShoppingItemRow;
-
-  res.json({
-    success: true,
-    data: {
-      itemId: updated.item_id,
-      orderId: updated.order_id,
-      name: updated.name,
-      checked: updated.checked === 1,
-      createdAt: updated.created_at,
-    },
-  });
+  const item = findShoppingItem(req);
+  getDb().prepare('UPDATE shopping_items SET checked = ? WHERE item_id = ?')
+    .run(checked ? 1 : 0, item.item_id);
+  sendData(res, { ...toShoppingItem(item), checked });
 }
 
 /**
- * PATCH /api/shopping-items/:id
+ * PUT /api/shopping-items/:id/claim
+ * 认领或取消认领一个购物项。
+ * Body: { claimed: boolean }
+ */
+export function claimShoppingItem(req: Request, res: Response): void {
+  const userId = requireUserId(req);
+  const claimed = parseClaimed(req);
+  const item = findShoppingItem(req);
+  requireActiveOrder(item.order_status);
+  setClaim(getDb(), 'shoppingItem', item.item_id, userId, claimed);
+  sendData(res, { ...toShoppingItem(item), assigneeUserId: claimed ? userId : null });
+}
+
+/**
+ * PUT|PATCH /api/shopping-items/:id
  * Update a shopping item's name.
  * Body: { name: string }
  */
 export function updateShoppingItem(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
-  const itemId = Number(req.params.id);
-  if (!itemId || !Number.isInteger(itemId)) {
-    res.status(400).json({ success: false, message: '无效的购物项 ID' });
-    return;
-  }
-
-  const { name } = req.body as { name?: string };
-  if (!name || typeof name !== 'string' || name.trim().length === 0) {
-    res.status(400).json({ success: false, message: '购物项名称不能为空' });
-    return;
-  }
-
-  const db = getDb();
-
-  const item = db.prepare(
-    `SELECT si.* FROM shopping_items si
-     JOIN orders o ON si.order_id = o.order_id
-     WHERE si.item_id = ? AND o.couple_space_id = ?`
-  ).get(itemId, coupleSpaceId) as ShoppingItemRow | undefined;
-
-  if (!item) {
-    res.status(404).json({ success: false, message: '购物项不存在' });
-    return;
-  }
-
-  db.prepare(
-    'UPDATE shopping_items SET name = ? WHERE item_id = ?'
-  ).run(name.trim(), itemId);
-
-  const updated = db.prepare(
-    'SELECT * FROM shopping_items WHERE item_id = ?'
-  ).get(itemId) as ShoppingItemRow;
-
-  res.json({
-    success: true,
-    data: {
-      itemId: updated.item_id,
-      orderId: updated.order_id,
-      name: updated.name,
-      checked: updated.checked === 1,
-      createdAt: updated.created_at,
-    },
-  });
+  const name = parseName(req);
+  const item = findShoppingItem(req);
+  getDb().prepare('UPDATE shopping_items SET name = ? WHERE item_id = ?').run(name, item.item_id);
+  sendData(res, { ...toShoppingItem(item), name });
 }
 
 /**
@@ -234,35 +131,7 @@ export function updateShoppingItem(req: Request, res: Response): void {
  * Delete a shopping item.
  */
 export function deleteShoppingItem(req: Request, res: Response): void {
-  const coupleSpaceId = req.coupleSpaceId;
-  if (!coupleSpaceId) {
-    res.status(400).json({ success: false, message: '缺少情侣空间信息' });
-    return;
-  }
-
-  const itemId = Number(req.params.id);
-  if (!itemId || !Number.isInteger(itemId)) {
-    res.status(400).json({ success: false, message: '无效的购物项 ID' });
-    return;
-  }
-
-  const db = getDb();
-
-  const item = db.prepare(
-    `SELECT si.* FROM shopping_items si
-     JOIN orders o ON si.order_id = o.order_id
-     WHERE si.item_id = ? AND o.couple_space_id = ?`
-  ).get(itemId, coupleSpaceId) as ShoppingItemRow | undefined;
-
-  if (!item) {
-    res.status(404).json({ success: false, message: '购物项不存在' });
-    return;
-  }
-
-  db.prepare('DELETE FROM shopping_items WHERE item_id = ?').run(itemId);
-
-  res.json({
-    success: true,
-    data: { itemId },
-  });
+  const item = findShoppingItem(req);
+  getDb().prepare('DELETE FROM shopping_items WHERE item_id = ?').run(item.item_id);
+  sendData(res, { itemId: item.item_id });
 }
