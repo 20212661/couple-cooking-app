@@ -6,9 +6,14 @@ export interface ShoppingItemData {
   name: string
   checked: boolean
   createdAt: string
-  /** 认领的人，null 表示还没有人认领 */
+  /** 负责的人，null 表示还没有人认领 */
   assigneeUserId: number | null
+  /** 分配任务的人；派给另一半时不同于负责的人 */
+  assignedByUserId: number | null
 }
+
+/** 把任务分给谁：me 认领，partner 派给另一半 */
+export type Assignee = 'me' | 'partner'
 
 /** GET /api/orders/:id/shopping-list — 获取购物清单 */
 export function getShoppingList(orderId: number) {
@@ -35,12 +40,21 @@ export function checkShoppingItem(itemId: number, checked: boolean) {
   })
 }
 
-/** PUT /api/shopping-items/:id/claim — 认领/取消认领 */
-export function claimShoppingItem(itemId: number, claimed: boolean) {
+/** PUT /api/shopping-items/:id/claim — 认领、派给另一半，null 为取消分工 */
+export function claimShoppingItem(itemId: number, assignee: Assignee | null) {
   return request<ShoppingItemData>({
     url: `/shopping-items/${itemId}/claim`,
     method: 'PUT',
-    data: { claimed },
+    data: { assignee },
+  })
+}
+
+/** PUT /api/orders/:id/shopping-items/claim — 把没人负责的购物项一次分给一个人 */
+export function claimRestItems(orderId: number, assignee: Assignee) {
+  return request<ShoppingItemData[]>({
+    url: `/orders/${orderId}/shopping-items/claim`,
+    method: 'PUT',
+    data: { assignee },
   })
 }
 

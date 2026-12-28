@@ -24,7 +24,15 @@
       <!-- 现在到哪一步 -->
       <view class="hero">
         <text class="ui-h1">{{ orderHeadline(order, currentUserId) }}</text>
-        <text class="hero-role">{{ roleLabelForUser(order, currentUserId) }}</text>
+        <view class="hero-row">
+          <text class="hero-role">{{ roleLabelForUser(order, currentUserId) }}</text>
+          <ShareButton
+            v-if="userStore.partner && call.label"
+            :label="call.label"
+            :card="shareCard"
+            small
+          />
+        </view>
       </view>
       <view
         v-if="order.status !== 'cancelled'"
@@ -234,7 +242,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onShareAppMessage, onShow } from '@dcloudio/uni-app'
 import {
   cancelOrder,
   completeOrder,
@@ -251,11 +259,13 @@ import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
 import { dishImage } from '../../utils/dish'
 import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
+import { orderCall } from '../../utils/share'
 import { partnerRequestTitle, roleLabelForUser, roleModeForUser, roleModeTitle } from '../../utils/role'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
 import RoleStatusCard from '../../components/RoleStatusCard.vue'
 import RoleModeSelector from '../../components/RoleModeSelector.vue'
+import ShareButton from '../../components/ShareButton.vue'
 
 const userStore = useUserStore()
 
@@ -355,6 +365,11 @@ const showActionBar = computed(() =>
   canSwitchRole.value || canSubmit.value || canConfirm.value || canStartCooking.value || canComplete.value
 )
 
+/** 叫另一半来做下一步，对方点开卡片直接进入这一餐 */
+const call = computed(() => (order.value ? orderCall(order.value, currentUserId.value) : { label: '', title: '' }))
+const shareCard = computed(() => ({ title: call.value.title, path: `/pages/order/detail?id=${orderId.value}` }))
+onShareAppMessage(() => shareCard.value)
+
 /** 当前能做的任务，正在进行的排在最前面 */
 const tasks = computed(() => {
   const current = order.value
@@ -364,7 +379,7 @@ const tasks = computed(() => {
     const summary = claimSummary(items, currentUserId.value, userStore.partner.nickname || 'TA')
     // 「一起做」没有默认负责的人，提醒先分工
     const needsClaims = current.cookUserId === null && items.some((i) => !i.checked)
-    return summary || (needsClaims ? '还没有分工，点进去各自认领' : '')
+    return summary || (needsClaims ? '还没有分工，点进去分一下' : '')
   }
   const shopping = {
     title: '买菜清单',
@@ -483,10 +498,16 @@ function openTask(page: string) {
   padding: 4rpx 8rpx 28rpx;
 }
 
-.hero-role {
-  display: inline-block;
-  padding: 6rpx 18rpx;
+.hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 60rpx;
   margin-top: 12rpx;
+}
+
+.hero-role {
+  padding: 6rpx 18rpx;
   font-size: 24rpx;
   font-weight: 600;
   color: var(--accent);

@@ -1,4 +1,5 @@
 import { request } from './request'
+import type { Assignee } from './shopping'
 
 export interface CookingStepData {
   stepId: number
@@ -6,8 +7,10 @@ export interface CookingStepData {
   description: string
   checked: boolean
   checkedAt: string | null
-  /** 认领的人，null 表示还没有人认领 */
+  /** 负责的人，null 表示还没有人认领 */
   assigneeUserId: number | null
+  /** 分配任务的人；派给另一半时不同于负责的人 */
+  assignedByUserId: number | null
 }
 
 export interface DishStepsGroup {
@@ -51,20 +54,20 @@ export function checkCookingStep(stepId: number, checked: boolean) {
   })
 }
 
-/** PUT /api/cooking-steps/:id/claim — 认领/取消认领步骤 */
-export function claimCookingStep(stepId: number, claimed: boolean) {
+/** PUT /api/cooking-steps/:id/claim — 认领、派给另一半，null 为取消分工 */
+export function claimCookingStep(stepId: number, assignee: Assignee | null) {
   return request<CookingStepData>({
     url: `/cooking-steps/${stepId}/claim`,
     method: 'PUT',
-    data: { claimed },
+    data: { assignee },
   })
 }
 
-/** PUT /api/orders/:id/cooking-steps/claim — 认领一道菜里剩下的步骤 */
-export function claimDishSteps(orderId: number, dishId: number) {
+/** PUT /api/orders/:id/cooking-steps/claim — 把一道菜里没人负责的步骤一次分给一个人 */
+export function claimDishSteps(orderId: number, dishId: number, assignee: Assignee) {
   return request<CookingStepsResponse>({
     url: `/orders/${orderId}/cooking-steps/claim`,
     method: 'PUT',
-    data: { dish_id: dishId },
+    data: { dish_id: dishId, assignee },
   })
 }

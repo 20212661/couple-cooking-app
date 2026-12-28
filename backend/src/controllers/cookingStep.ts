@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
-import { parseClaimed, requireActiveOrder, setClaim } from '../models/claim';
+import { assignRest, parseAssignee, requireActiveOrder, setAssignee } from '../models/claim';
 import { findOrder, type OrderRow, type OrderStatus } from '../models/order';
 import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
 
@@ -14,6 +14,7 @@ interface CookingStepRow {
   checked: number;
   checked_at: string | null;
   assignee_user_id: number | null;
+  assigned_by_user_id: number | null;
 }
 
 function toCookingStep(step: CookingStepRow) {
@@ -24,6 +25,7 @@ function toCookingStep(step: CookingStepRow) {
     checked: step.checked === 1,
     checkedAt: step.checked_at,
     assigneeUserId: step.assignee_user_id,
+    assignedByUserId: step.assigned_by_user_id,
   };
 }
 
@@ -102,37 +104,35 @@ export function getCookingSteps(req: Request, res: Response): void {
 
 /**
  * PUT /api/orders/:id/cooking-steps/claim
- * 认领一整道菜：还没做、也没有人认领的步骤都归当前用户，另一半已认领的不变。
- * Body: { dish_id: number }
+ * 把一道菜里还没做、也没人负责的步骤一次分给一个人，已经分好的不变。
+ * Body: { dish_id: number, assignee: 'me' | 'partner' }
  */
 export function claimDishSteps(req: Request, res: Response): void {
   const { coupleSpaceId } = requireCoupleSpace(req);
   const userId = requireUserId(req);
   const { dish_id: dishId } = (req.body ?? {}) as { dish_id?: unknown };
-  if (!Number.isInteger(dishId)) throw new HttpError(400, '无效的菜品ID');
+  if (typeof dishId !== 'number' || !Number.isInteger(dishId)) throw new HttpError(400, '无效的菜品ID');
+  const assigneeId = parseAssignee(req);
 
   const db = getDb();
   const order = findOrder(db, parseIdParam(req, '订单'), coupleSpaceId);
   requireActiveOrder(order.status);
-  db.prepare(
-    `UPDATE order_cooking_steps SET assignee_user_id = ?
-     WHERE order_id = ? AND dish_id = ? AND checked = 0 AND assignee_user_id IS NULL`
-  ).run(userId, order.order_id, dishId);
+  assignRest(db, 'cookingStep', order.order_id, userId, assigneeId, dishId);
   sendData(res, buildCookingSteps(db, order));
 }
 
 /**
  * PUT /api/cooking-steps/:id/claim
- * 认领或取消认领一个步骤。
- * Body: { claimed: boolean }
+ * 认领一个步骤、派给另一半，或取消分工。
+ * Body: { assignee: 'me' | 'partner' | null }
  */
 export function claimCookingStep(req: Request, res: Response): void {
   const userId = requireUserId(req);
-  const claimed = parseClaimed(req);
+  const assigneeId = parseAssignee(req);
   const step = findCookingStep(req);
   requireActiveOrder(step.order_status);
-  setClaim(getDb(), 'cookingStep', step.step_id, userId, claimed);
-  sendData(res, { ...toCookingStep(step), assigneeUserId: claimed ? userId : null });
+  const updated = setAssignee<CookingStepRow>(getDb(), 'cookingStep', step.step_id, userId, assigneeId);
+  sendData(res, toCookingStep(updated));
 }
 
 /**

@@ -24,8 +24,9 @@
 
     <ClaimTag
       :assignee-user-id="step.assigneeUserId"
+      :assigned-by-user-id="step.assignedByUserId"
       :locked="step.checked || locked"
-      @claim="(claimed) => emit('claim', step, claimed)"
+      @assign="(assignee) => emit('assign', step, assignee)"
     />
 
     <view class="check-btn">
@@ -36,6 +37,7 @@
 
 <script setup lang="ts">
 import type { CookingStepData } from '../api/cooking'
+import type { Assignee } from '../api/shopping'
 import ClaimTag from './ClaimTag.vue'
 import { formatClock } from '../utils/time'
 
@@ -49,7 +51,7 @@ defineProps<{
 
 const emit = defineEmits<{
   toggle: [step: CookingStepData]
-  claim: [step: CookingStepData, claimed: boolean]
+  assign: [step: CookingStepData, assignee: Assignee | null]
 }>()
 </script>
 

@@ -119,4 +119,5 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 图标统一用 Phosphor 的单色线条图标，不用 emoji、3D 图标和拼贴插画；能用文字说清楚的地方不加图标
 - 组件样式的状态类要写成 `.status-step.current .step-line` 这种带组件根类的形式，只写 `.current` 会被外层页面的同名类影响
 - 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 图标是 81x81 的 PNG，改颜色时要和 `pages.json` 一起改
-- 买菜清单和做饭步骤用 `assignee_user_id` 记录认领的人（NULL 为没人认领），只能取消自己的认领；认领只表示分工，不限制另一半勾选。前端统一用 `ClaimTag.vue` 显示
+- 买菜清单和做饭步骤用 `assignee_user_id` 记录负责的人（NULL 为没人认领），`assigned_by_user_id` 记录是谁分的；自己负责的和自己派出去的可以改，对方自己认领的不能改。分工不限制另一半勾选。前端统一用 `ClaimTag.vue` 和 `AssignRest.vue`
+- 微信转发统一用 `ShareButton.vue`，所在页面要写 `onShareAppMessage`，卡片内容在 `utils/share.ts`；网页版改为复制链接。邀请卡片带 `?invite=邀请码`，由 `userStore.rememberInvite` 记下，登录后仍然有效

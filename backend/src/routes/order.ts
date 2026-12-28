@@ -19,6 +19,7 @@ import {
 import {
   getShoppingList,
   addShoppingItem,
+  claimRestItems,
 } from '../controllers/shoppingItem';
 import { claimDishSteps, getCookingSteps } from '../controllers/cookingStep';
 
@@ -42,6 +43,7 @@ router.post('/:id/role-switch/confirm', confirmRoleSwitch);
 router.post('/:id/role-switch/reject', rejectRoleSwitch);
 router.get('/:id/shopping-list', getShoppingList);
 router.post('/:id/shopping-items', addShoppingItem);
+router.put('/:id/shopping-items/claim', claimRestItems);
 router.get('/:id/cooking-steps', getCookingSteps);
 router.put('/:id/cooking-steps/claim', claimDishSteps);
 router.get('/:id', getOrderById);

@@ -39,8 +39,9 @@
 
     <ClaimTag
       :assignee-user-id="item.assigneeUserId"
+      :assigned-by-user-id="item.assignedByUserId"
       :locked="item.checked"
-      @claim="(claimed) => emit('claim', item, claimed)"
+      @assign="(assignee) => emit('assign', item, assignee)"
     />
 
     <!-- Actions -->
@@ -63,7 +64,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { ShoppingItemData } from '../api/shopping'
+import type { Assignee, ShoppingItemData } from '../api/shopping'
 import ClaimTag from './ClaimTag.vue'
 
 const props = defineProps<{
@@ -72,7 +73,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   toggle: [item: ShoppingItemData]
-  claim: [item: ShoppingItemData, claimed: boolean]
+  assign: [item: ShoppingItemData, assignee: Assignee | null]
   delete: [item: ShoppingItemData]
   edit: [item: ShoppingItemData, name: string]
 }>()

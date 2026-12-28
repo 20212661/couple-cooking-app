@@ -1,6 +1,7 @@
+import type Database from 'better-sqlite3';
 import type { Request, Response } from 'express';
 import { getDb } from '../db';
-import { parseClaimed, requireActiveOrder, setClaim } from '../models/claim';
+import { assignRest, parseAssignee, requireActiveOrder, setAssignee } from '../models/claim';
 import { findOrder, type OrderStatus } from '../models/order';
 import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
 
@@ -10,6 +11,7 @@ interface ShoppingItemRow {
   name: string;
   checked: number;
   assignee_user_id: number | null;
+  assigned_by_user_id: number | null;
   created_at: string;
 }
 
@@ -22,6 +24,7 @@ function toShoppingItem(item: ShoppingItemRow) {
     name: item.name,
     checked: item.checked === 1,
     assigneeUserId: item.assignee_user_id,
+    assignedByUserId: item.assigned_by_user_id,
     createdAt: item.created_at,
   };
 }
@@ -51,6 +54,13 @@ function findShoppingItem(req: Request): ShoppingItemRow & { order_status: Order
   return item;
 }
 
+function listItems(db: Database.Database, orderId: number) {
+  const items = db.prepare(
+    'SELECT * FROM shopping_items WHERE order_id = ? ORDER BY item_id'
+  ).all(orderId) as ShoppingItemRow[];
+  return items.map(toShoppingItem);
+}
+
 /**
  * GET /api/orders/:id/shopping-list
  * Return all shopping items for an order.
@@ -60,10 +70,7 @@ export function getShoppingList(req: Request, res: Response): void {
   const db = getDb();
   const order = findOrder(db, parseIdParam(req, '订单'), coupleSpaceId);
 
-  const items = db.prepare(
-    'SELECT * FROM shopping_items WHERE order_id = ? ORDER BY item_id'
-  ).all(order.order_id) as ShoppingItemRow[];
-  sendData(res, items.map(toShoppingItem));
+  sendData(res, listItems(db, order.order_id));
 }
 
 /**
@@ -102,16 +109,33 @@ export function checkShoppingItem(req: Request, res: Response): void {
 
 /**
  * PUT /api/shopping-items/:id/claim
- * 认领或取消认领一个购物项。
- * Body: { claimed: boolean }
+ * 认领一个购物项、派给另一半，或取消分工。
+ * Body: { assignee: 'me' | 'partner' | null }
  */
 export function claimShoppingItem(req: Request, res: Response): void {
   const userId = requireUserId(req);
-  const claimed = parseClaimed(req);
+  const assigneeId = parseAssignee(req);
   const item = findShoppingItem(req);
   requireActiveOrder(item.order_status);
-  setClaim(getDb(), 'shoppingItem', item.item_id, userId, claimed);
-  sendData(res, { ...toShoppingItem(item), assigneeUserId: claimed ? userId : null });
+  const updated = setAssignee<ShoppingItemRow>(getDb(), 'shoppingItem', item.item_id, userId, assigneeId);
+  sendData(res, toShoppingItem(updated));
+}
+
+/**
+ * PUT /api/orders/:id/shopping-items/claim
+ * 把还没买、也没人负责的购物项一次分给一个人，返回最新的清单。
+ * Body: { assignee: 'me' | 'partner' }
+ */
+export function claimRestItems(req: Request, res: Response): void {
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const userId = requireUserId(req);
+  const assigneeId = parseAssignee(req);
+
+  const db = getDb();
+  const order = findOrder(db, parseIdParam(req, '订单'), coupleSpaceId);
+  requireActiveOrder(order.status);
+  assignRest(db, 'shoppingItem', order.order_id, userId, assigneeId);
+  sendData(res, listItems(db, order.order_id));
 }
 
 /**
