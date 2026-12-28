@@ -56,10 +56,24 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
 }
 
+/* #ifdef H5 */
+/* 电脑上页面居中显示（宽度见 pages.json 的 maxWidth），两侧用灰色隔开 */
+@media (min-width: 451px) {
+  body {
+    background-color: #e4e4e4;
+  }
+
+  /* 下拉刷新条默认和窗口一样宽，会撑出横向滚动条 */
+  uni-page-refresh {
+    max-width: 450px;
+  }
+}
+/* #endif */
+
 /* 页面容器 */
 .ui-page {
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--window-top) - var(--window-bottom));
   padding: 24rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, var(--wash) 0, var(--bg) 420rpx);
 }
@@ -159,8 +173,9 @@ page {
 /* 固定在底部的操作栏 */
 .ui-bar {
   position: fixed;
-  left: 0;
-  right: 0;
+  /* --window-left / right 是电脑上页面居中后两侧的留白，手机和小程序里为 0 */
+  left: var(--window-left);
+  right: var(--window-right);
   bottom: 0;
   z-index: 10;
   display: flex;
@@ -175,8 +190,8 @@ page {
 .ui-mask {
   position: fixed;
   top: 0;
-  left: 0;
-  right: 0;
+  left: var(--window-left);
+  right: var(--window-right);
   bottom: 0;
   z-index: 1000;
   display: flex;

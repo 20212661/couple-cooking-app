@@ -114,6 +114,7 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - 需要及时看到另一半操作的页面用 `utils/polling.ts` 的 `usePolling` 定时刷新，只在页面可见时请求
 - 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`
 - 界面参考外卖点餐（左分类、右菜品、底部购物车）。设计变量和共用的 `ui-*` 类都在 `frontend/src/App.vue`，页面里不要写死颜色；明黄（`--primary`，配深色文字）用于按钮和进度条，橙色（文字 `--accent`，线条和色块 `--highlight`）用于当前进度、选中状态和「我」，蓝色表示另一半，绿色表示已完成
+- 网页版在电脑上居中显示，最宽 450px（`pages.json` 的 `maxWidth`）；固定定位的元素左右要用 `var(--window-left)` / `var(--window-right)`，不要写 0
 - 已选未下单的菜存在 `stores/cart.ts`（仅本机），正在进行的这一餐存在 `stores/meal.ts`；对方已有草稿时，下单会合并进同一餐
 - 菜品图统一用 `utils/dish.ts` 的 `dishImage`：优先用上传的照片，其次是 `static/dish/` 里默认菜品的真实照片，都没有时用占位图；照片和图标的来源、许可见 `frontend/THIRD_PARTY.md`，换照片时要同步改 `PHOTO_CREDITS`
 - 图标统一用 Phosphor 的单色线条图标，不用 emoji、3D 图标和拼贴插画；能用文字说清楚的地方不加图标

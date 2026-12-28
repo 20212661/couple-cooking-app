@@ -50,6 +50,7 @@
       <scroll-view
         scroll-y
         scroll-with-animation
+        :show-scrollbar="false"
         class="dish-scroll"
         :scroll-into-view="scrollTarget"
         refresher-enabled
@@ -76,7 +77,10 @@
             @select="goDetail(dish.dishId)"
           />
         </view>
-        <view class="list-end" />
+        <view
+          class="list-end"
+          :style="{ minHeight: endSpace + 'px' }"
+        />
       </scroll-view>
     </view>
 
@@ -157,12 +161,15 @@ const activeSection = ref(0)
 const scrollTarget = ref('')
 /** 每个分类在列表里的起始位置，单位 px */
 let sectionTops: number[] = []
+/** 列表末尾的留白，让最后一个分类也能滚到顶部，否则左侧选中的分类会停在前面 */
+const endSpace = ref(0)
 let scrollTop = 0
 /** 点击分类后列表会自动滚动，这段时间内不要反过来改变选中的分类 */
 let jumpingUntil = 0
 
 interface Rect {
   top: number
+  height: number
 }
 
 function measureSections() {
@@ -173,10 +180,12 @@ function measureSections() {
       const [box, rects] = result as [Rect | null, Rect[] | null]
       if (!box || !rects) return
       sectionTops = rects.map((r) => r.top - box.top + scrollTop)
+      endSpace.value = rects.length ? Math.max(0, box.height - rects[rects.length - 1].height) : 0
     })
 }
 
-watch(sections, async () => {
+// 上方的订单卡片出现或消失时，列表高度也会变
+watch([sections, () => !!meal.currentOrder], async () => {
   activeSection.value = Math.min(activeSection.value, Math.max(0, sections.value.length - 1))
   await nextTick()
   measureSections()

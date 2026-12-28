@@ -194,7 +194,7 @@ async function removeDish() {
 <style scoped>
 .dish-page {
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--window-top) - var(--window-bottom));
   padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
   background-color: var(--bg);
 }

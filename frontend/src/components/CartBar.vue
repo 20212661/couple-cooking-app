@@ -148,9 +148,9 @@ function handleButton() {
 <style scoped>
 .cart-bar {
   position: fixed;
-  right: 24rpx;
+  right: calc(var(--window-right) + 24rpx);
   bottom: calc(20rpx + env(safe-area-inset-bottom));
-  left: 24rpx;
+  left: calc(var(--window-left) + 24rpx);
   z-index: 20;
   display: flex;
   align-items: center;
