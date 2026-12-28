@@ -22,6 +22,8 @@ export const useUserStore = defineStore('user', () => {
   const coupleSpaceId = ref<number | null>(null)
   const inviteCode = ref<string>('')
   const partner = ref<PartnerInfo | null>(null)
+  /** 从邀请卡片带来的邀请码，登录后仍然保留，直到加入或放弃 */
+  const invitedCode = ref<string>('')
 
   function setToken(newToken: string) {
     token.value = newToken
@@ -43,6 +45,12 @@ export const useUserStore = defineStore('user', () => {
     inviteCode.value = ''
     partner.value = null
     uni.removeStorageSync('token')
+  }
+
+  /** 记下打开小程序时链接里的邀请码 */
+  function rememberInvite(query?: Record<string, unknown>) {
+    const code = String(query?.invite ?? '').toUpperCase()
+    if (/^[A-Z0-9]{6}$/.test(code)) invitedCode.value = code
   }
 
   /** Load token from storage (called on app launch) */
@@ -166,6 +174,8 @@ export const useUserStore = defineStore('user', () => {
     coupleSpaceId,
     inviteCode,
     partner,
+    invitedCode,
+    rememberInvite,
     setToken,
     setProfile,
     setCoupleSpaceId,

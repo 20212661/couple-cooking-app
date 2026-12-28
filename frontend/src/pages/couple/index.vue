@@ -25,6 +25,44 @@
       </button>
     </template>
 
+    <!-- 从邀请卡片进来 -->
+    <template v-else-if="invitedCode">
+      <view class="header">
+        <text class="ui-h1">TA邀请你一起做饭</text>
+        <text class="ui-hint">加入后，菜单、订单和做饭进度两个人共享。</text>
+      </view>
+      <view class="ui-card section">
+        <text class="ui-hint">TA的邀请码</text>
+        <text class="code-big">{{ invitedCode }}</text>
+        <text
+          v-if="isWaiting"
+          class="ui-hint"
+        >
+          加入后，你自己创建的空间会停用
+        </text>
+        <button
+          class="ui-btn primary section-btn"
+          :loading="loading"
+          :disabled="loading"
+          @tap="bind(invitedCode)"
+        >
+          接受邀请
+        </button>
+        <text
+          class="skip-link"
+          @tap="ignoreInvite"
+        >
+          暂不加入
+        </text>
+      </view>
+      <text
+        v-if="errorMsg"
+        class="error-msg"
+      >
+        {{ errorMsg }}
+      </text>
+    </template>
+
     <!-- 还没有绑定 -->
     <template v-else>
       <view class="header">
@@ -38,9 +76,15 @@
       >
         <text class="ui-hint">你的邀请码</text>
         <text class="code-big">{{ userStore.inviteCode }}</text>
-        <text class="ui-hint">把这个邀请码发给另一半，等TA加入</text>
+        <text class="ui-hint">发给另一半，TA点开就能加入</text>
+        <view class="share">
+          <ShareButton
+            label="微信邀请TA"
+            :card="inviteCard(userStore.inviteCode)"
+          />
+        </view>
         <button
-          class="ui-btn primary section-btn"
+          class="ui-btn copy-btn"
           @tap="copyCode"
         >
           复制邀请码
@@ -104,10 +148,12 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShareAppMessage, onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { createCoupleSpace, bindCoupleSpace } from '../../api/couple'
+import ShareButton from '../../components/ShareButton.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
+import { inviteCard } from '../../utils/share'
 
 const userStore = useUserStore()
 const loading = ref(false)
@@ -116,6 +162,14 @@ const inviteCodeInput = ref('')
 
 /** 已创建空间，但另一半还没有加入 */
 const isWaiting = computed(() => userStore.isBound() && !userStore.partner)
+
+/** 待接受的邀请；点开自己发的卡片时不算 */
+const invitedCode = computed(() =>
+  userStore.invitedCode === userStore.inviteCode ? '' : userStore.invitedCode)
+
+onLoad((options) => userStore.rememberInvite(options))
+
+onShareAppMessage(() => inviteCard(userStore.inviteCode))
 
 // 复制邀请码发给对方后再切回来，要能看到对方已加入
 onShow(async () => {
@@ -153,11 +207,16 @@ async function handleBind() {
     errorMsg.value = '邀请码为6位'
     return
   }
+  await bind(code)
+}
+
+async function bind(code: string) {
   loading.value = true
   errorMsg.value = ''
   try {
     const res = await bindCoupleSpace(code)
     if (res.success) {
+      userStore.invitedCode = ''
       await userStore.fetchCoupleSpace()
       uni.reLaunch({ url: '/pages/index/index' })
     } else {
@@ -168,6 +227,11 @@ async function handleBind() {
   } finally {
     loading.value = false
   }
+}
+
+function ignoreInvite() {
+  userStore.invitedCode = ''
+  errorMsg.value = ''
 }
 
 function copyCode() {
@@ -230,6 +294,15 @@ function goToHome() {
 .section-btn {
   width: 100%;
   margin-top: 28rpx;
+}
+
+.share {
+  margin-top: 28rpx;
+}
+
+.copy-btn {
+  width: 100%;
+  margin-top: 20rpx;
 }
 
 .code-big {

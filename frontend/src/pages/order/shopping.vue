@@ -49,11 +49,16 @@
           <ShoppingItem
             :item="item"
             @toggle="handleToggle"
-            @claim="handleClaim"
+            @assign="handleAssign"
             @delete="handleDelete"
             @edit="handleEdit"
           />
         </view>
+        <AssignRest
+          v-if="restScope"
+          :scope="restScope"
+          @assign="handleAssignRest"
+        />
       </view>
       <EmptyState
         v-else
@@ -88,14 +93,19 @@ import {
   addShoppingItem,
   checkShoppingItem,
   claimShoppingItem,
+  claimRestItems,
   updateShoppingItem,
   deleteShoppingItem,
 } from '../../api/shopping'
-import type { ShoppingItemData } from '../../api/shopping'
+import type { Assignee, ShoppingItemData } from '../../api/shopping'
+import AssignRest from '../../components/AssignRest.vue'
 import ShoppingItem from '../../components/ShoppingItem.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
+import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
+
+const userStore = useUserStore()
 
 const orderId = ref<number>(0)
 const items = ref<ShoppingItemData[]>([])
@@ -158,6 +168,28 @@ function applyItem(updated: ShoppingItemData) {
 const checkedCount = computed(() => items.value.filter((i) => i.checked).length)
 const allDone = computed(() => items.value.length > 0 && checkedCount.value === items.value.length)
 
+/** 一次分完的入口文案；只剩一项时直接点那一项即可，不用显示 */
+const restScope = computed(() => {
+  if (!userStore.partner) return ''
+  const free = items.value.filter((i) => !i.checked && i.assigneeUserId === null)
+  if (free.length < 2) return ''
+  return free.length === items.value.length ? '全部' : '剩下的'
+})
+
+async function handleAssignRest(assignee: Assignee) {
+  try {
+    const res = await claimRestItems(orderId.value, assignee)
+    if (res.success && res.data) {
+      localChanges += 1
+      items.value = res.data
+    } else {
+      uni.showToast({ title: res.message || '操作失败', icon: 'none' })
+    }
+  } catch {
+    uni.showToast({ title: '网络错误', icon: 'none' })
+  }
+}
+
 async function handleToggle(item: ShoppingItemData) {
   try {
     const res = await checkShoppingItem(item.itemId, !item.checked)
@@ -171,9 +203,9 @@ async function handleToggle(item: ShoppingItemData) {
   }
 }
 
-async function handleClaim(item: ShoppingItemData, claimed: boolean) {
+async function handleAssign(item: ShoppingItemData, assignee: Assignee | null) {
   try {
-    const res = await claimShoppingItem(item.itemId, claimed)
+    const res = await claimShoppingItem(item.itemId, assignee)
     if (res.success && res.data) {
       applyItem(res.data)
     } else {

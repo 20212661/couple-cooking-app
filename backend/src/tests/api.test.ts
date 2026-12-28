@@ -383,30 +383,30 @@ test('认领任务：不能抢对方已认领的，可以整道菜认领，订�
   const list = await call(a.token, 'GET', `/orders/${orderId}/shopping-list`);
   assert.equal(list.data[0].assigneeUserId, null);
   const itemUrl = `/shopping-items/${list.data[0].itemId}`;
-  const claim = (token: string, url: string, claimed: unknown) => call(token, 'PUT', `${url}/claim`, { claimed });
+  const claim = (token: string, url: string, assignee: unknown) => call(token, 'PUT', `${url}/claim`, { assignee });
 
   assert.equal((await claim(a.token, itemUrl, 'yes')).status, 400);
-  assert.equal((await claim(a.token, itemUrl, true)).data.assigneeUserId, a.userId);
-  assert.equal((await claim(b.token, itemUrl, true)).status, 409);
-  assert.equal((await claim(b.token, itemUrl, false)).status, 409);
+  assert.equal((await claim(a.token, itemUrl, 'me')).data.assigneeUserId, a.userId);
+  assert.equal((await claim(b.token, itemUrl, 'me')).status, 409);
+  assert.equal((await claim(b.token, itemUrl, null)).status, 409);
   // 对方认领的也可以帮忙勾选，改名和勾选都不影响认领
   assert.equal((await call(b.token, 'PUT', `${itemUrl}/check`, { checked: true })).data.assigneeUserId, a.userId);
   assert.equal((await call(b.token, 'PUT', itemUrl, { name: '土豆' })).data.assigneeUserId, a.userId);
   const order = await call(b.token, 'GET', `/orders/${orderId}`);
   assert.equal(order.data.shoppingItems[0].assigneeUserId, a.userId);
-  assert.equal((await claim(a.token, itemUrl, false)).data.assigneeUserId, null);
-  assert.equal((await claim(b.token, itemUrl, true)).data.assigneeUserId, b.userId);
+  assert.equal((await claim(a.token, itemUrl, null)).data.assigneeUserId, null);
+  assert.equal((await claim(b.token, itemUrl, 'me')).data.assigneeUserId, b.userId);
 
   await call(a.token, 'POST', `/orders/${orderId}/start-cooking`);
   const steps = order.data.cookingSteps as { stepId: number; dishId: number }[];
   const [first, second] = steps.filter((s) => s.dishId === steps[0].dishId);
-  assert.equal((await claim(a.token, `/cooking-steps/${first.stepId}`, true)).data.assigneeUserId, a.userId);
+  assert.equal((await claim(a.token, `/cooking-steps/${first.stepId}`, 'me')).data.assigneeUserId, a.userId);
   await call(a.token, 'PUT', `/cooking-steps/${second.stepId}/check`, { checked: true });
 
   // 整道菜认领：跳过对方认领的和已经做完的，也不影响其他菜
   const dishUrl = `/orders/${orderId}/cooking-steps/claim`;
   assert.equal((await call(b.token, 'PUT', dishUrl, {})).status, 400);
-  const claimed = await call(b.token, 'PUT', dishUrl, { dish_id: first.dishId });
+  const claimed = await call(b.token, 'PUT', dishUrl, { dish_id: first.dishId, assignee: 'me' });
   const assignees = claimed.data.dishes.map(
     (d: { steps: { assigneeUserId: number | null }[] }) => d.steps.map((s) => s.assigneeUserId),
   );
@@ -415,9 +415,53 @@ test('认领任务：不能抢对方已认领的，可以整道菜认领，订�
   assert.ok(assignees[1].every((id: number | null) => id === null));
 
   await call(a.token, 'POST', `/orders/${orderId}/complete`);
-  assert.equal((await claim(b.token, itemUrl, false)).status, 400);
-  assert.equal((await claim(a.token, `/cooking-steps/${first.stepId}`, false)).status, 400);
-  assert.equal((await call(b.token, 'PUT', dishUrl, { dish_id: first.dishId })).status, 400);
+  assert.equal((await claim(b.token, itemUrl, null)).status, 400);
+  assert.equal((await claim(a.token, `/cooking-steps/${first.stepId}`, null)).status, 400);
+  assert.equal((await call(b.token, 'PUT', dishUrl, { dish_id: first.dishId, assignee: 'me' })).status, 400);
+});
+
+test('派给另一半：派的人可以收回，对方可以退回，剩下的可以一次分完', async () => {
+  const { a, b, dishIds } = await createCouple();
+  const orderId = await createOrder(a.token, 'together', dishIds.slice(0, 2));
+  await call(a.token, 'POST', `/orders/${orderId}/submit`);
+  const { data: items } = await call(a.token, 'GET', `/orders/${orderId}/shopping-list`);
+  assert.ok(items.length >= 4);
+  const assign = (token: string, index: number, assignee: unknown) =>
+    call(token, 'PUT', `/shopping-items/${items[index].itemId}/claim`, { assignee });
+
+  const sent = await assign(a.token, 0, 'partner');
+  assert.deepEqual([sent.data.assigneeUserId, sent.data.assignedByUserId], [b.userId, a.userId]);
+  const back = await assign(a.token, 0, 'me');
+  assert.deepEqual([back.data.assigneeUserId, back.data.assignedByUserId], [a.userId, a.userId]);
+  await assign(a.token, 0, 'partner');
+  assert.equal((await assign(b.token, 0, null)).data.assigneeUserId, null);
+  // 对方自己认领的不能改派
+  await assign(b.token, 1, 'me');
+  assert.equal((await assign(a.token, 1, 'partner')).status, 409);
+
+  await call(a.token, 'PUT', `/shopping-items/${items[2].itemId}/check`, { checked: true });
+  const restUrl = `/orders/${orderId}/shopping-items/claim`;
+  assert.equal((await call(a.token, 'PUT', restUrl, { assignee: null })).status, 400);
+  const rest = await call(a.token, 'PUT', restUrl, { assignee: 'partner' });
+  const summary = rest.data.map((i: { assigneeUserId: number | null; assignedByUserId: number | null }) =>
+    [i.assigneeUserId, i.assignedByUserId]);
+  assert.deepEqual(summary.slice(0, 4), [
+    [b.userId, a.userId], [b.userId, b.userId], [null, null], [b.userId, a.userId],
+  ]);
+
+  const outsider = await createCouple();
+  assert.equal((await call(outsider.a.token, 'PUT', restUrl, { assignee: 'me' })).status, 404);
+
+  // 另一半还没加入时不能派
+  const solo = await login();
+  await call(solo.token, 'POST', '/couple/create');
+  const { data: dishes } = await call(solo.token, 'GET', '/dishes');
+  const soloOrder = await createOrder(solo.token, 'self_order_self_cook', [dishes[0].dishId]);
+  await call(solo.token, 'POST', `/orders/${soloOrder}/submit`);
+  assert.equal(
+    (await call(solo.token, 'PUT', `/orders/${soloOrder}/shopping-items/claim`, { assignee: 'partner' })).status,
+    400,
+  );
 });
 
 test('不能访问其他情侣空间的数据', async () => {
@@ -439,10 +483,10 @@ test('不能访问其他情侣空间的数据', async () => {
     `/shopping-items/${order.shoppingItems[0].itemId}/claim`,
     `/cooking-steps/${order.cookingSteps[0].stepId}/claim`,
   ]) {
-    assert.equal((await call(token, 'PUT', url, { claimed: true })).status, 404);
+    assert.equal((await call(token, 'PUT', url, { assignee: 'me' })).status, 404);
   }
   assert.equal(
-    (await call(token, 'PUT', `/orders/${orderId}/cooking-steps/claim`, { dish_id: dishIds[0] })).status,
+    (await call(token, 'PUT', `/orders/${orderId}/cooking-steps/claim`, { dish_id: dishIds[0], assignee: 'me' })).status,
     404,
   );
 });

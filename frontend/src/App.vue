@@ -2,8 +2,9 @@
 import { onLaunch } from '@dcloudio/uni-app'
 import { useUserStore } from './stores/user'
 
-onLaunch(async () => {
+onLaunch(async (options) => {
   const userStore = useUserStore()
+  userStore.rememberInvite(options?.query)
   const state = await userStore.initUser()
   if (state === 'guest') {
     uni.reLaunch({ url: '/pages/login/index' })

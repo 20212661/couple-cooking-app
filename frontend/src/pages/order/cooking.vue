@@ -58,15 +58,13 @@
           :is-next="orderStatus === 'cooking' && step.stepId === dish.steps.find((s) => !s.checked)?.stepId"
           :locked="orderStatus !== 'cooking'"
           @toggle="handleToggle"
-          @claim="handleClaim"
+          @assign="handleAssign"
         />
-        <text
-          v-if="claimDishLabel(dish)"
-          class="claim-dish"
-          @tap="handleClaimDish(dish.dishId)"
-        >
-          {{ claimDishLabel(dish) }}
-        </text>
+        <AssignRest
+          v-if="restScope(dish)"
+          :scope="restScope(dish)"
+          @assign="(assignee) => handleAssignDish(dish.dishId, assignee)"
+        />
       </view>
 
       <EmptyState
@@ -94,7 +92,9 @@ import { ref, computed, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { checkCookingStep, claimCookingStep, claimDishSteps, getCookingSteps } from '../../api/cooking'
 import type { CookingStepData, CookingStepsResponse, DishStepsGroup } from '../../api/cooking'
+import type { Assignee } from '../../api/shopping'
 import { completeOrder } from '../../api/order'
+import AssignRest from '../../components/AssignRest.vue'
 import CookingStepItem from '../../components/CookingStepItem.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
@@ -206,9 +206,9 @@ async function handleToggle(step: CookingStepData) {
   }
 }
 
-async function handleClaim(step: CookingStepData, claimed: boolean) {
+async function handleAssign(step: CookingStepData, assignee: Assignee | null) {
   try {
-    const res = await claimCookingStep(step.stepId, claimed)
+    const res = await claimCookingStep(step.stepId, assignee)
     if (res.success && res.data) {
       applyStep(res.data)
     } else {
@@ -221,17 +221,17 @@ async function handleClaim(step: CookingStepData, claimed: boolean) {
   }
 }
 
-/** 一次认领一道菜的入口文案；只剩一步时直接点那一步即可，不用显示 */
-function claimDishLabel(dish: DishStepsGroup): string {
+/** 一次分完一道菜的入口文案；只剩一步时直接点那一步即可，不用显示 */
+function restScope(dish: DishStepsGroup): string {
   if (!userStore.partner || orderStatus.value !== 'cooking') return ''
   const free = dish.steps.filter((s) => !s.checked && s.assigneeUserId === null)
   if (free.length < 2) return ''
-  return free.length === dish.steps.length ? '这道菜我来' : '剩下的我来'
+  return free.length === dish.steps.length ? '这道菜' : '剩下的'
 }
 
-async function handleClaimDish(dishId: number) {
+async function handleAssignDish(dishId: number, assignee: Assignee) {
   try {
-    const res = await claimDishSteps(orderId.value, dishId)
+    const res = await claimDishSteps(orderId.value, dishId, assignee)
     if (res.success && res.data) {
       localChanges += 1
       setSteps(res.data)
@@ -289,16 +289,6 @@ async function handleComplete() {
 .dish-group {
   padding: 24rpx 12rpx 16rpx;
   margin-top: 20rpx;
-}
-
-.claim-dish {
-  display: block;
-  padding: 24rpx 0;
-  margin: 8rpx 24rpx 0;
-  font-size: 28rpx;
-  text-align: center;
-  color: var(--accent);
-  border-top: 1px solid var(--line);
 }
 
 .dish-header {
