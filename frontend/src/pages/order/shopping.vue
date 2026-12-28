@@ -21,14 +21,9 @@
     </view>
 
     <template v-else>
-      <view class="ui-card">
+      <view class="progress">
         <view class="progress-header">
-          <image
-            class="progress-icon"
-            src="/static/icon/basket.png"
-            mode="aspectFit"
-          />
-          <text class="ui-h2">{{ allDone ? '全部买齐啦！' : '买菜进度' }}</text>
+          <text class="ui-h1">{{ allDone ? '全部买齐啦！' : '买菜清单' }}</text>
           <text class="progress-count">{{ checkedCount }}/{{ items.length }}</text>
         </view>
         <ProgressBar
@@ -265,47 +260,41 @@ async function handleAdd() {
 </script>
 
 <style scoped>
-.progress-header {
-  display: flex;
-  align-items: center;
-  gap: 14rpx;
-  margin-bottom: 18rpx;
+.progress {
+  padding: 24rpx 0 44rpx;
 }
 
-.progress-header .ui-h2 {
+.progress-header {
+  display: flex;
+  align-items: baseline;
+  gap: 24rpx;
+  margin-bottom: 28rpx;
+}
+
+.progress-header .ui-h1 {
   flex: 1;
 }
 
-.progress-icon {
-  width: 48rpx;
-  height: 48rpx;
-}
-
 .progress-count {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: var(--accent);
+  font-size: 52rpx;
+  font-weight: 200;
+  line-height: 1;
+  color: var(--ink);
 }
 
 .items-list {
-  padding: 4rpx 32rpx;
-  margin-top: 20rpx;
+  padding: 8rpx 0;
 }
 
 .item-row {
   border-bottom: 1px solid var(--line);
 }
 
-.item-row:last-child {
-  border-bottom: none;
-}
-
 .add-input {
   flex: 1;
-  background-color: var(--surface);
 }
 
 .add-btn {
-  height: 84rpx;
+  height: 88rpx;
 }
 </style>

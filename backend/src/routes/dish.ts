@@ -7,6 +7,7 @@ import {
   getDishDetail,
   getRandomDishes,
   listDishes,
+  setDishWish,
   updateDish,
 } from '../controllers/dish';
 
@@ -20,4 +21,5 @@ router.get('/random', getRandomDishes);
 router.get('/:id', getDishDetail);
 router.post('/', createDish);
 router.put('/:id', updateDish);
+router.put('/:id/wish', setDishWish);
 router.delete('/:id', deleteDish);

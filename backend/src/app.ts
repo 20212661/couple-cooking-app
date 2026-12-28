@@ -1,3 +1,4 @@
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config';
@@ -41,6 +42,9 @@ app.use('/uploads', express.static(config.uploadDir, {
   maxAge: '365d',
   setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
 }));
+
+// 默认菜品的照片，随代码一起发布
+app.use('/photos', express.static(path.join(__dirname, '..', 'assets', 'dishes'), { index: false, maxAge: '30d' }));
 
 // 健康检查
 app.get('/health', (_req, res) => {

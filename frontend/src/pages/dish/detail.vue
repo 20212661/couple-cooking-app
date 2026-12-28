@@ -14,10 +14,13 @@
         mode="aspectFill"
       />
       <view class="sheet">
-        <text class="ui-h1">{{ dish.name }}</text>
-        <view class="tags">
-          <text class="tag">{{ dish.category }}</text>
-          <text class="tag">{{ dishMeta(dish) }}</text>
+        <view class="title-row">
+          <text class="ui-h1 title">{{ dish.name }}</text>
+          <WishButton
+            :wished="wished"
+            :label="wished ? '想吃' : '我想吃'"
+            @toggle="toggleWish"
+          />
         </view>
         <text
           v-if="dish.description"
@@ -25,11 +28,21 @@
         >
           {{ dish.description }}
         </text>
+        <view class="facts">
+          <view
+            v-for="fact in facts"
+            :key="fact.label"
+            class="fact"
+          >
+            <text class="fact-value">{{ fact.value }}</text>
+            <text class="fact-label">{{ fact.label }}</text>
+          </view>
+        </view>
         <view
           v-if="meal.canPick"
           class="pick"
         >
-          <text class="ui-hint">{{ picked ? '已加入本餐' : '想吃就加进来' }}</text>
+          <text class="ui-hint">{{ picked ? '已加入本餐' : partnerWished ? 'TA也想吃这道' : '今天就吃它？' }}</text>
           <QuantityStepper
             v-if="picked"
             :value="picked"
@@ -48,7 +61,7 @@
 
       <view
         v-if="dish.ingredients.length"
-        class="ui-card block"
+        class="ui-card"
       >
         <view class="block-header">
           <text class="ui-h2">食材</text>
@@ -68,7 +81,7 @@
 
       <view
         v-if="dish.steps.length"
-        class="ui-card block"
+        class="ui-card"
       >
         <view class="block-header">
           <text class="ui-h2">做法</text>
@@ -80,7 +93,7 @@
           class="step-item"
         >
           <view class="step-number">
-            <text>{{ step.stepNumber }}</text>
+            <text>{{ String(step.stepNumber).padStart(2, '0') }}</text>
           </view>
           <view class="step-content">
             <text class="step-desc">{{ step.description }}</text>
@@ -117,13 +130,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { deleteDish, getDishDetail } from '../../api/dish'
+import { deleteDish, getDishDetail, setDishWish } from '../../api/dish'
 import type { DishDetail } from '../../api/dish'
 import QuantityStepper from '../../components/QuantityStepper.vue'
 import CartBar from '../../components/CartBar.vue'
+import WishButton from '../../components/WishButton.vue'
 import { useCartStore } from '../../stores/cart'
 import { useMealStore } from '../../stores/meal'
-import { dishImage, dishMeta } from '../../utils/dish'
+import { useUserStore } from '../../stores/user'
+import { dishImage } from '../../utils/dish'
 
 const cart = useCartStore()
 const meal = useMealStore()
@@ -132,6 +147,34 @@ const dish = ref<DishDetail | null>(null)
 const loading = ref(true)
 const dishId = ref(0)
 const picked = computed(() => cart.quantityOf(dishId.value))
+
+const currentUserId = computed(() => useUserStore().profile?.userId ?? 0)
+const wished = computed(() => !!dish.value?.wishedBy?.includes(currentUserId.value))
+const partnerWished = computed(() => !!dish.value?.wishedBy?.some((id) => id !== currentUserId.value))
+
+const facts = computed(() => {
+  const current = dish.value
+  if (!current) return []
+  return [
+    ...(current.cookingTime ? [{ value: `${current.cookingTime} 分钟`, label: '时间' }] : []),
+    { value: current.difficulty, label: '难度' },
+    ...(current.steps.length ? [{ value: `${current.steps.length} 步`, label: '做法' }] : []),
+  ]
+})
+
+async function toggleWish() {
+  const next = !wished.value
+  try {
+    const res = await setDishWish(dishId.value, next)
+    if (!res.success) throw new Error(res.message)
+    if (dish.value) {
+      const others = (dish.value.wishedBy ?? []).filter((id) => id !== currentUserId.value)
+      dish.value.wishedBy = next ? [...others, currentUserId.value] : others
+    }
+  } catch {
+    uni.showToast({ title: '没有保存成功，再试一次', icon: 'none' })
+  }
+}
 
 async function fetchDish(id: number) {
   loading.value = !dish.value
@@ -194,83 +237,107 @@ async function removeDish() {
 <style scoped>
 .dish-page {
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--window-top) - var(--window-bottom));
   padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
   background-color: var(--bg);
+}
+
+.dish-page .ui-card {
+  margin: 0 40rpx;
 }
 
 .photo {
   display: block;
   width: 100%;
-  height: 560rpx;
+  height: 700rpx;
+  background-color: var(--fill);
 }
 
 .sheet {
-  position: relative;
-  padding: 36rpx 32rpx 28rpx;
-  margin-top: -44rpx;
-  background-color: var(--surface);
-  border-radius: 40rpx 40rpx 28rpx 28rpx;
+  padding: 44rpx 40rpx 40rpx;
 }
 
-.tags {
+.title-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-  margin-top: 14rpx;
+  align-items: center;
+  gap: 24rpx;
 }
 
-.tag {
-  padding: 6rpx 18rpx;
-  font-size: 23rpx;
-  color: var(--accent);
-  background-color: var(--accent-soft);
-  border-radius: 12rpx;
+.title {
+  flex: 1;
+  min-width: 0;
 }
 
 .description {
   display: block;
-  margin-top: 18rpx;
+  margin-top: 12rpx;
   font-size: 28rpx;
   line-height: 1.6;
   color: var(--ink-2);
+}
+
+.facts {
+  display: flex;
+  margin-top: 36rpx;
+}
+
+.fact {
+  flex: 1;
+  padding-left: 24rpx;
+  border-left: 1px solid var(--line);
+}
+
+.fact:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.fact-value,
+.fact-label {
+  display: block;
+}
+
+.fact-value {
+  font-size: 30rpx;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.fact-label {
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  color: var(--ink-3);
 }
 
 .pick {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 64rpx;
-  padding-top: 20rpx;
-  margin-top: 20rpx;
-  border-top: 1px solid var(--line);
+  min-height: 68rpx;
+  margin-top: 36rpx;
 }
 
 .add-btn {
-  padding: 0 34rpx;
-  font-size: 27rpx;
-  font-weight: 600;
-  line-height: 64rpx;
+  padding: 0 32rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  line-height: 68rpx;
   color: var(--on-primary);
   background: var(--primary);
-  border-radius: 32rpx;
-}
-
-.block {
-  margin: 20rpx 24rpx 0;
+  border-radius: 34rpx;
 }
 
 .block-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 18rpx;
+  margin-bottom: 14rpx;
 }
 
 .ingredients {
   display: flex;
   flex-wrap: wrap;
-  gap: 16rpx;
+  column-gap: 48rpx;
 }
 
 .ingredient {
@@ -278,12 +345,10 @@ async function removeDish() {
   display: flex;
   justify-content: space-between;
   gap: 12rpx;
-  width: calc(50% - 8rpx);
-  padding: 18rpx 20rpx;
+  width: calc(50% - 24rpx);
+  padding: 18rpx 0;
   font-size: 27rpx;
   color: var(--ink);
-  background-color: var(--fill);
-  border-radius: 18rpx;
 }
 
 .ingredient-amount {
@@ -292,22 +357,17 @@ async function removeDish() {
 
 .step-item {
   display: flex;
-  gap: 20rpx;
-  padding: 14rpx 0;
+  gap: 28rpx;
+  padding: 20rpx 0;
 }
 
 .step-number {
   flex-shrink: 0;
-  width: 44rpx;
-  height: 44rpx;
-  margin-top: 2rpx;
-  font-size: 25rpx;
-  font-weight: 700;
-  line-height: 44rpx;
-  text-align: center;
-  color: var(--on-primary);
-  background: var(--primary);
-  border-radius: 50%;
+  width: 56rpx;
+  font-size: 40rpx;
+  font-weight: 200;
+  line-height: 48rpx;
+  color: var(--ink);
 }
 
 .step-content {
@@ -318,7 +378,7 @@ async function removeDish() {
 .step-desc {
   display: block;
   font-size: 29rpx;
-  line-height: 1.65;
+  line-height: 1.7;
   color: var(--ink);
 }
 
@@ -331,7 +391,7 @@ async function removeDish() {
 
 .manage-link {
   padding: 12rpx;
-  font-size: 26rpx;
+  font-size: 25rpx;
   color: var(--ink-3);
 }
 </style>

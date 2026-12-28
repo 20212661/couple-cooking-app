@@ -3,11 +3,9 @@ WORKDIR /app
 
 # 国内服务器可以换成镜像源，见 deploy/.env.example
 ARG NPM_REGISTRY=https://registry.npmjs.org
-ARG SQLITE_BINARY_HOST=
-ENV npm_config_registry=$NPM_REGISTRY \
-    npm_config_better_sqlite3_binary_host=$SQLITE_BINARY_HOST
+ENV npm_config_registry=$NPM_REGISTRY
 
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
 RUN npm run build && npm prune --omit=dev
@@ -19,6 +17,7 @@ ENV NODE_ENV=production \
 
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY assets ./assets
 COPY package.json ./
 
 # 数据库和上传的图片都在 /data，需要挂载数据卷

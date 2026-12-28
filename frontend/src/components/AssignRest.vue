@@ -7,7 +7,7 @@
       {{ scope }}我来
     </text>
     <text
-      class="assign-link partner"
+      class="assign-link"
       @tap="emit('assign', 'partner')"
     >
       {{ scope }}交给TA
@@ -31,19 +31,17 @@ const emit = defineEmits<{
 <style scoped>
 .assign-rest {
   display: flex;
-  margin: 8rpx 24rpx 0;
-  border-top: 1px solid var(--line);
+  gap: 16rpx;
+  padding: 20rpx 0;
 }
 
 .assign-link {
   flex: 1;
-  padding: 24rpx 0;
-  font-size: 28rpx;
+  font-size: 26rpx;
+  line-height: 72rpx;
   text-align: center;
-  color: var(--accent);
-}
-
-.assign-link.partner {
-  color: var(--partner);
+  color: var(--ink);
+  background-color: var(--fill);
+  border-radius: var(--radius);
 }
 </style>

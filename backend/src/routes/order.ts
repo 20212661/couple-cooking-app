@@ -12,6 +12,7 @@ import {
   startCooking,
   completeOrder,
   cancelOrder,
+  reviewOrder,
   requestRoleSwitch,
   confirmRoleSwitch,
   rejectRoleSwitch,
@@ -38,6 +39,7 @@ router.post('/:id/confirm', confirmOrder);
 router.post('/:id/start-cooking', startCooking);
 router.post('/:id/complete', completeOrder);
 router.post('/:id/cancel', cancelOrder);
+router.put('/:id/review', reviewOrder);
 router.post('/:id/role-switch/request', requestRoleSwitch);
 router.post('/:id/role-switch/confirm', confirmRoleSwitch);
 router.post('/:id/role-switch/reject', rejectRoleSwitch);

@@ -7,10 +7,12 @@ import {
   findPendingSwitch,
   isRoleMode,
   loadOrderItems,
+  loadReviews,
   resolveRoles,
   toOrderSummary,
 } from '../models/order';
 import type { OrderRow, OrderStatus, RoleMode } from '../models/order';
+import { parseImageUrl } from '../utils/images';
 import { buildShoppingNames } from '../utils/ingredients';
 import type { Ingredient } from '../utils/ingredients';
 import { HttpError, parseIdParam, requireCoupleSpace, requireUserId, sendData } from '../utils/http';
@@ -208,11 +210,14 @@ export function getOrderHistory(req: Request, res: Response): void {
   const orders = db.prepare(
     "SELECT * FROM orders WHERE couple_space_id = ? AND status = 'completed' ORDER BY completed_at DESC, order_id DESC"
   ).all(coupleSpaceId) as OrderRow[];
-  const itemsByOrder = loadOrderItems(db, orders.map((o) => o.order_id));
+  const orderIds = orders.map((o) => o.order_id);
+  const itemsByOrder = loadOrderItems(db, orderIds);
+  const reviewsByOrder = loadReviews(db, orderIds);
 
   sendData(res, orders.map((order) => ({
     ...toOrderSummary(order),
     items: itemsByOrder.get(order.order_id) ?? [],
+    reviews: reviewsByOrder.get(order.order_id) ?? [],
   })));
 }
 
@@ -267,6 +272,13 @@ function transition({ from, to, guard }: Transition) {
          WHERE order_id = ?`
       ).run(to, orderId);
 
+      // 吃到了，这些菜就不再是「想吃」
+      if (to === 'completed') {
+        db.prepare(
+          'DELETE FROM dish_wishes WHERE dish_id IN (SELECT dish_id FROM order_items WHERE order_id = ?)'
+        ).run(orderId);
+      }
+
       // 进入不可切换角色的状态后，未处理的切换请求随之失效
       if (!SWITCHABLE_STATUSES.includes(to)) {
         db.prepare(
@@ -290,6 +302,38 @@ export const startCooking = transition({ from: ['waiting_shopping'], to: 'cookin
 
 /** POST /api/orders/:id/complete — cooking → completed, records completed_at */
 export const completeOrder = transition({ from: ['cooking'], to: 'completed' });
+
+const MAX_REVIEW_LENGTH = 200;
+
+/**
+ * PUT /api/orders/:id/review
+ * 写下或修改自己对这一餐的感受，两个人各写各的。
+ * Body: { rating: 1 | 2 | 3, content?, imageUrl? }
+ */
+export function reviewOrder(req: Request, res: Response): void {
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const userId = requireUserId(req);
+  const orderId = parseIdParam(req, '订单');
+  const { rating, content = '', imageUrl } = req.body as { rating?: unknown; content?: unknown; imageUrl?: unknown };
+  if (rating !== 1 && rating !== 2 && rating !== 3) throw new HttpError(400, '请选择这顿饭怎么样');
+  if (typeof content !== 'string' || content.trim().length > MAX_REVIEW_LENGTH) {
+    throw new HttpError(400, `感受不能超过 ${MAX_REVIEW_LENGTH} 字`);
+  }
+  const image = parseImageUrl(imageUrl, '照片');
+
+  const db = getDb();
+  const order = findOrder(db, orderId, coupleSpaceId);
+  if (order.status !== 'completed') throw new HttpError(400, '吃完这一餐才能写日记');
+
+  db.prepare(
+    `INSERT INTO order_reviews (order_id, user_id, rating, content, image_url) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (order_id, user_id) DO UPDATE SET
+       rating = excluded.rating, content = excluded.content, image_url = excluded.image_url,
+       updated_at = datetime('now')`
+  ).run(orderId, userId, rating, content.trim(), image);
+
+  sendData(res, buildOrderResponse(db, order));
+}
 
 /** POST /api/orders/:id/cancel — 任意进行中的状态 → cancelled */
 export const cancelOrder = transition({ from: ACTIVE_STATUSES, to: 'cancelled' });

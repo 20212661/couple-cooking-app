@@ -7,7 +7,6 @@
       :class="{ done: index < currentIndex, current: index === currentIndex }"
     >
       <view class="step-line" />
-      <view class="step-dot" />
       <text class="step-label">{{ step.label }}</text>
     </view>
   </view>
@@ -34,61 +33,40 @@ const currentIndex = computed(() => Math.max(0, STEPS.findIndex((s) => s.status 
 <style scoped>
 .order-status-bar {
   display: flex;
+  gap: 10rpx;
 }
 
 .status-step {
-  position: relative;
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  align-items: center;
 }
 
-/* 连到上一步的线 */
 .step-line {
-  position: absolute;
-  top: 10rpx;
-  right: 50%;
-  width: 100%;
-  height: 4rpx;
+  height: 6rpx;
   background-color: var(--line);
-}
-
-.status-step:first-child .step-line {
-  display: none;
-}
-
-.step-dot {
-  position: relative;
-  /* 盖住下一步画过来的连线 */
-  z-index: 1;
-  box-sizing: border-box;
-  width: 24rpx;
-  height: 24rpx;
-  background-color: var(--line);
-  border: 4rpx solid var(--surface);
-  border-radius: 50%;
+  border-radius: 3rpx;
 }
 
 .step-label {
-  margin-top: 8rpx;
-  font-size: 23rpx;
+  display: block;
+  margin-top: 14rpx;
+  font-size: 22rpx;
   color: var(--ink-3);
 }
 
-.status-step.done .step-line,
-.status-step.current .step-line,
-.status-step.done .step-dot {
-  background-color: var(--highlight);
+.status-step.done .step-line {
+  background-color: var(--ink);
 }
 
-.status-step.current .step-dot {
-  background-color: var(--surface);
-  border: 7rpx solid var(--highlight);
+.status-step.current .step-line {
+  background-color: var(--primary);
+}
+
+.status-step.done .step-label {
+  color: var(--ink-2);
 }
 
 .status-step.current .step-label {
-  font-weight: 700;
-  color: var(--accent);
+  font-weight: 600;
+  color: var(--ink);
 }
 </style>

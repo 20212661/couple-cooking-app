@@ -54,7 +54,7 @@ function toDishStep(s: DishStepRow) {
 /**
  * GET /api/dishes
  * List dishes for the current couple space, with optional category filter.
- * cookedCount 是包含这道菜的已完成订单数。
+ * cookedCount 是包含这道菜的已完成订单数，lastCookedAt 是最近一次吃的时间，wishedBy 是想吃的人。
  */
 export function listDishes(req: Request, res: Response): void {
   const { coupleSpaceId } = requireCoupleSpace(req);
@@ -65,12 +65,26 @@ export function listDishes(req: Request, res: Response): void {
     `SELECT dishes.*, (
        SELECT COUNT(*) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id
        WHERE oi.dish_id = dishes.dish_id AND o.status = 'completed'
-     ) AS cooked_count
+     ) AS cooked_count, (
+       SELECT MAX(o.completed_at) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id
+       WHERE oi.dish_id = dishes.dish_id AND o.status = 'completed'
+     ) AS last_cooked_at, (
+       SELECT json_group_array(user_id) FROM dish_wishes w WHERE w.dish_id = dishes.dish_id
+     ) AS wished_by
      FROM dishes WHERE couple_space_id = ? AND archived = 0 ${filterByCategory ? 'AND category = ?' : ''}
      ORDER BY created_at DESC, dish_id ASC`
-  ).all(...(filterByCategory ? [coupleSpaceId, category] : [coupleSpaceId])) as (DishRow & { cooked_count: number })[];
+  ).all(...(filterByCategory ? [coupleSpaceId, category] : [coupleSpaceId])) as (DishRow & {
+    cooked_count: number;
+    last_cooked_at: string | null;
+    wished_by: string;
+  })[];
 
-  sendData(res, dishes.map((d) => ({ ...toDish(d), cookedCount: d.cooked_count })));
+  sendData(res, dishes.map((d) => ({
+    ...toDish(d),
+    cookedCount: d.cooked_count,
+    lastCookedAt: d.last_cooked_at,
+    wishedBy: JSON.parse(d.wished_by) as number[],
+  })));
 }
 
 /**
@@ -123,7 +137,9 @@ function buildDishDetail(db: Database.Database, dish: DishRow) {
     'SELECT name, amount FROM dish_ingredients WHERE dish_id = ? ORDER BY ingredient_id'
   ).all(dish.dish_id) as Ingredient[];
 
-  return { ...toDish(dish), ingredients, steps: steps.map(toDishStep) };
+  const wishes = db.prepare('SELECT user_id FROM dish_wishes WHERE dish_id = ?').all(dish.dish_id) as { user_id: number }[];
+
+  return { ...toDish(dish), wishedBy: wishes.map((w) => w.user_id), ingredients, steps: steps.map(toDishStep) };
 }
 
 const CATEGORIES = ['荤菜', '素菜', '汤', '主食'];
@@ -289,4 +305,25 @@ export function deleteDish(req: Request, res: Response): void {
 
   db.prepare('UPDATE dishes SET archived = 1 WHERE dish_id = ?').run(dishId);
   sendData(res, { dishId });
+}
+
+/**
+ * PUT /api/dishes/:id/wish
+ * 标记或取消「我想吃」。Body: { wished: boolean }
+ */
+export function setDishWish(req: Request, res: Response): void {
+  const { coupleSpaceId } = requireCoupleSpace(req);
+  const userId = requireUserId(req);
+  const dishId = parseIdParam(req, '菜品');
+  const { wished } = req.body as { wished?: unknown };
+  if (typeof wished !== 'boolean') throw new HttpError(400, 'wished 必须是布尔值');
+
+  const db = getDb();
+  findDish(db, dishId, coupleSpaceId);
+  db.prepare(
+    wished
+      ? 'INSERT OR IGNORE INTO dish_wishes (dish_id, user_id) VALUES (?, ?)'
+      : 'DELETE FROM dish_wishes WHERE dish_id = ? AND user_id = ?'
+  ).run(dishId, userId);
+  sendData(res, { dishId, wished });
 }

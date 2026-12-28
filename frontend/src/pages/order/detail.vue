@@ -35,11 +35,22 @@
         </view>
       </view>
       <view
-        v-if="order.status !== 'cancelled'"
-        class="ui-card"
+        v-if="!['completed', 'cancelled'].includes(order.status)"
+        class="stage"
       >
         <OrderStatusBar :status="order.status" />
       </view>
+
+      <!-- 吃完了：照片和两个人的记录 -->
+      <template v-if="order.status === 'completed'">
+        <view class="finished-photos">
+          <MealPhotos :images="mealImages(order)" />
+        </view>
+        <MealReview
+          :order="order"
+          @saved="setOrder"
+        />
+      </template>
 
       <!-- 对方请求切换角色 -->
       <view
@@ -85,17 +96,13 @@
         <view
           v-for="task in tasks"
           :key="task.title"
-          class="ui-card task"
+          class="task"
           @tap="openTask(task.page)"
         >
           <view class="task-header">
-            <image
-              class="task-icon"
-              :src="task.icon"
-              mode="aspectFit"
-            />
             <text class="task-title">{{ task.title }}</text>
-            <text class="task-count">{{ task.done }}/{{ task.total }} ›</text>
+            <text class="task-count">{{ task.done }}/{{ task.total }}</text>
+            <text class="task-arrow">›</text>
           </view>
           <ProgressBar
             :done="task.done"
@@ -115,10 +122,10 @@
         <RoleStatusCard
           :diner-user-id="order.dinerUserId"
           :cook-user-id="order.cookUserId"
-          :current-user-nickname="userStore.profile?.nickname ?? '我'"
+          :current-user-nickname="userStore.myName"
           :current-user-id="currentUserId"
           :current-user-avatar="userStore.profile?.avatarUrl ?? ''"
-          :partner-nickname="userStore.partner?.nickname ?? 'TA'"
+          :partner-nickname="userStore.partnerName"
           :partner-user-id="userStore.partner?.userId ?? 0"
           :partner-avatar="userStore.partner?.avatarUrl ?? ''"
         />
@@ -257,10 +264,13 @@ import {
 import type { OrderDetail } from '../../api/order'
 import { useUserStore } from '../../stores/user'
 import { usePolling } from '../../utils/polling'
+import { mealImages } from '../../utils/diary'
 import { dishImage } from '../../utils/dish'
 import { canUserCook, claimSummary, cookingProgress, orderHeadline, shoppingProgress } from '../../utils/order'
 import { orderCall } from '../../utils/share'
 import { partnerRequestTitle, roleLabelForUser, roleModeForUser, roleModeTitle } from '../../utils/role'
+import MealPhotos from '../../components/MealPhotos.vue'
+import MealReview from '../../components/MealReview.vue'
 import OrderStatusBar from '../../components/OrderStatusBar.vue'
 import ProgressBar from '../../components/ProgressBar.vue'
 import RoleStatusCard from '../../components/RoleStatusCard.vue'
@@ -290,9 +300,9 @@ onPullDownRefresh(async () => {
   uni.stopPullDownRefresh()
 })
 
-// 停留在本页时自动更新；已结束的订单不会再变
+// 停留在本页时自动更新；完成后也要更新，才能看到另一半写的日记
 usePolling(async () => {
-  if (!order.value || acting.value || ['completed', 'cancelled'].includes(order.value.status)) return
+  if (!order.value || acting.value || order.value.status === 'cancelled') return
   await fetchOrder()
 })
 
@@ -376,7 +386,7 @@ const tasks = computed(() => {
   if (!current) return []
   const claims = (items: OrderDetail['shoppingItems'] | OrderDetail['cookingSteps']) => {
     if (!userStore.partner) return ''
-    const summary = claimSummary(items, currentUserId.value, userStore.partner.nickname || 'TA')
+    const summary = claimSummary(items, currentUserId.value, userStore.partnerName)
     // 「一起做」没有默认负责的人，提醒先分工
     const needsClaims = current.cookUserId === null && items.some((i) => !i.checked)
     return summary || (needsClaims ? '还没有分工，点进去分一下' : '')
@@ -384,14 +394,12 @@ const tasks = computed(() => {
   const shopping = {
     title: '买菜清单',
     page: 'shopping',
-    icon: '/static/icon/basket.png',
     claims: claims(current.shoppingItems),
     ...shoppingProgress(current),
   }
   const cooking = {
     title: '做饭步骤',
     page: 'cooking',
-    icon: '/static/icon/pot.png',
     claims: claims(current.cookingSteps),
     ...cookingProgress(current),
   }
@@ -495,7 +503,7 @@ function openTask(page: string) {
 
 <style scoped>
 .hero {
-  padding: 4rpx 8rpx 28rpx;
+  padding: 24rpx 0 40rpx;
 }
 
 .hero-row {
@@ -507,26 +515,30 @@ function openTask(page: string) {
 }
 
 .hero-role {
-  padding: 6rpx 18rpx;
-  font-size: 24rpx;
-  font-weight: 600;
-  color: var(--accent);
-  background-color: var(--surface);
-  border-radius: 24rpx;
+  font-size: 26rpx;
+  color: var(--ink-3);
+}
+
+.stage {
+  padding-bottom: 48rpx;
+}
+
+.finished-photos {
+  height: 460rpx;
+  margin-bottom: 40rpx;
 }
 
 .switch-request {
-  padding: 28rpx;
-  margin-top: 24rpx;
-  background-color: var(--surface);
-  border: 2px solid var(--highlight);
+  padding: 32rpx;
+  margin-bottom: 48rpx;
+  background-color: var(--primary-soft);
   border-radius: var(--radius);
 }
 
 .switch-title {
   display: block;
   font-size: 30rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -544,54 +556,70 @@ function openTask(page: string) {
   margin-top: 24rpx;
 }
 
+.switch-actions .ui-btn {
+  height: 80rpx;
+}
+
+.switch-actions .ui-btn:first-child {
+  background-color: var(--surface);
+}
+
 .tasks {
   display: flex;
   flex-direction: column;
   gap: 20rpx;
-  margin-top: 24rpx;
+  padding-bottom: 44rpx;
+}
+
+.task {
+  padding: 30rpx 32rpx 32rpx;
+  background-color: var(--fill);
+  border-radius: var(--radius);
 }
 
 .task-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 14rpx;
-  margin-bottom: 18rpx;
-}
-
-.task-icon {
-  width: 44rpx;
-  height: 44rpx;
+  margin-bottom: 20rpx;
 }
 
 .task-claims {
-  margin-top: 14rpx;
+  margin-top: 16rpx;
 }
 
 .task-title {
   flex: 1;
-  font-size: 31rpx;
-  font-weight: 700;
+  font-size: 30rpx;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .task-count {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: var(--accent);
+  font-size: 40rpx;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.task-arrow {
+  font-size: 30rpx;
+  line-height: 1;
+  color: var(--control);
 }
 
 .dish-item {
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 14rpx 0;
+  gap: 24rpx;
+  padding: 16rpx 0;
 }
 
 .dish-thumb {
   flex-shrink: 0;
-  width: 108rpx;
-  height: 108rpx;
-  border-radius: 20rpx;
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: var(--radius);
 }
 
 .dish-info {
@@ -602,23 +630,23 @@ function openTask(page: string) {
 .dish-name {
   display: block;
   font-size: 29rpx;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink);
 }
 
 .ui-hint.finished {
-  color: var(--done);
+  color: var(--ink);
 }
 
 .cancel-link {
   display: block;
   padding: 40rpx 0 16rpx;
-  font-size: 26rpx;
+  font-size: 25rpx;
   text-align: center;
   color: var(--ink-3);
 }
 
 .modal-btn {
-  margin-top: 28rpx;
+  margin-top: 32rpx;
 }
 </style>

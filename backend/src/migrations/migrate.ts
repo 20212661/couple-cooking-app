@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type Database from 'better-sqlite3';
-import { backfillDefaultIngredients, seedDefaultDishes } from '../data/defaultDishes';
+import { backfillDefaultIngredients, backfillDefaultPhotos, seedDefaultDishes } from '../data/defaultDishes';
 import { getDb } from '../db';
 
 const MIGRATIONS_DIR = __dirname;
@@ -27,6 +27,9 @@ function backfillDefaultDishes(db: Database.Database): void {
 const DATA_MIGRATIONS: { name: string; run: (db: Database.Database) => void }[] = [
   { name: 'data_001_backfill_default_dishes', run: backfillDefaultDishes },
   { name: 'data_002_backfill_default_ingredients', run: backfillDefaultIngredients },
+  { name: 'data_003_backfill_default_photos', run: backfillDefaultPhotos },
+  // 默认菜品增加后再补一次，已有的（包括删除过的）会跳过
+  { name: 'data_004_add_more_default_dishes', run: backfillDefaultDishes },
 ];
 
 export function runMigrations(): void {

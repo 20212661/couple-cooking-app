@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { UnauthorizedError } from '../api/request'
 import { wechatLogin, getProfile, updateProfile } from '../api/auth'
 import { getCurrentCoupleSpace } from '../api/couple'
+import { personName } from '../utils/names'
 
 interface UserProfile {
   userId: number
@@ -22,6 +23,11 @@ export const useUserStore = defineStore('user', () => {
   const coupleSpaceId = ref<number | null>(null)
   const inviteCode = ref<string>('')
   const partner = ref<PartnerInfo | null>(null)
+  /** 在一起的日期 YYYY-MM-DD，还没填时为空字符串 */
+  const togetherSince = ref<string>('')
+  /** 界面上显示的称呼，没改过默认昵称时用「我」和「TA」 */
+  const myName = computed(() => personName(profile.value?.nickname, '我'))
+  const partnerName = computed(() => personName(partner.value?.nickname, 'TA'))
   /** 从邀请卡片带来的邀请码，登录后仍然保留，直到加入或放弃 */
   const invitedCode = ref<string>('')
 
@@ -44,6 +50,7 @@ export const useUserStore = defineStore('user', () => {
     coupleSpaceId.value = null
     inviteCode.value = ''
     partner.value = null
+    togetherSince.value = ''
     uni.removeStorageSync('token')
   }
 
@@ -122,6 +129,7 @@ export const useUserStore = defineStore('user', () => {
     coupleSpaceId.value = res.data?.coupleSpaceId ?? null
     inviteCode.value = res.data?.inviteCode ?? ''
     partner.value = res.data?.partner ?? null
+    togetherSince.value = res.data?.togetherSince ?? ''
   }
 
   let pendingLoad: Promise<unknown> | null = null
@@ -174,6 +182,9 @@ export const useUserStore = defineStore('user', () => {
     coupleSpaceId,
     inviteCode,
     partner,
+    togetherSince,
+    myName,
+    partnerName,
     invitedCode,
     rememberInvite,
     setToken,

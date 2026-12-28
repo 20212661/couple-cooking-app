@@ -8,7 +8,7 @@ import { HttpError } from './http';
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 /** 数据库里只存相对路径，更换域名时不需要改数据；前端负责拼上服务器地址 */
-const IMAGE_URL_PATTERN = /^\/uploads\/[0-9a-f]{32}\.(?:jpg|png|webp)$/;
+const IMAGE_URL_PATTERN = /^\/(?:uploads\/[0-9a-f]{32}\.(?:jpg|png|webp)|photos\/[a-z-]+\.jpg)$/;
 
 /** 按文件头判断真实格式，不信任客户端给的文件名和 Content-Type */
 function detectExtension(data: Buffer): string | null {
@@ -44,6 +44,7 @@ export function deleteUnusedImages(): number {
        AND NOT EXISTS (SELECT 1 FROM dishes WHERE image_url = uploads.url)
        AND NOT EXISTS (SELECT 1 FROM dish_steps WHERE image_url = uploads.url)
        AND NOT EXISTS (SELECT 1 FROM users WHERE avatar_url = uploads.url)
+       AND NOT EXISTS (SELECT 1 FROM order_reviews WHERE image_url = uploads.url)
      RETURNING url`
   ).all() as { url: string }[];
 
@@ -53,7 +54,7 @@ export function deleteUnusedImages(): number {
   return unused.length;
 }
 
-/** 校验客户端提交的图片地址：只接受本服务上传接口返回的路径，空字符串表示没有图片 */
+/** 校验客户端提交的图片地址：只接受上传接口返回的路径和自带的菜品照片，空字符串表示没有图片 */
 export function parseImageUrl(value: unknown, label: string): string {
   const url = value ?? '';
   if (typeof url !== 'string' || (url !== '' && !IMAGE_URL_PATTERN.test(url))) {

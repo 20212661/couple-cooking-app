@@ -107,17 +107,21 @@ npm run build        # 编译到 dist/，并复制迁移 SQL
 - `orders.role_mode` 以订单创建者的视角存储，前端展示必须经过 `utils/role.ts` 换算成当前用户视角
 - 服务端时间是 UTC 的 `YYYY-MM-DD HH:MM:SS`，iOS 无法直接解析，前端统一用 `utils/time.ts`
 - 组件自定义事件不要命名为 `tap`，小程序中会与原生 tap 重复触发
-- 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`
+- 默认菜品在创建情侣空间时写入，见 `backend/src/data/defaultDishes.ts`；照片在 `backend/assets/dishes/`，由 `/photos` 提供。增加默认菜品后，要在 `migrate.ts` 的 `DATA_MIGRATIONS` 末尾再加一条补齐任务，已有的空间才会有
 - 删除菜品只标记 `dishes.archived = 1`（历史订单会引用），查询可选菜品时要带 `archived = 0`
 - 图片先传到 `POST /api/uploads`，数据库只存返回的相对路径；前端显示时用 `resolveImageUrl` 拼上服务器地址
 - 不再使用的图片由 `deleteUnusedImages` 每天清理；新增存放图片地址的字段时，必须同时加到它的查询里，否则图片会被误删
 - 需要及时看到另一半操作的页面用 `utils/polling.ts` 的 `usePolling` 定时刷新，只在页面可见时请求
 - 购物清单由菜品食材合并生成，用量是自由文本，合并规则见 `backend/src/utils/ingredients.ts`
-- 界面参考外卖点餐（左分类、右菜品、底部购物车）。设计变量和共用的 `ui-*` 类都在 `frontend/src/App.vue`，页面里不要写死颜色；明黄（`--primary`，配深色文字）用于按钮和进度条，橙色（文字 `--accent`，线条和色块 `--highlight`）用于当前进度、选中状态和「我」，蓝色表示另一半，绿色表示已完成
+- 布局参考外卖点餐（左分类、右菜品、底部购物车），视觉走克制的高级感：白底、墨黑、暖灰，大幅特写照片负责颜色。明黄（`--primary`，配深色文字）只做点睛，用于加号、选中、当前进度和「我」；主按钮和「TA」用墨黑。区块用细线和留白分开，不套阴影卡片、不用渐变底色；大号数字用细字重。设计变量和共用的 `ui-*` 类在 `frontend/src/App.vue`，页面里不要写死颜色
+- 网页版在电脑上居中显示，最宽 450px（`pages.json` 的 `maxWidth`）；固定定位的元素左右要用 `var(--window-left)` / `var(--window-right)`，不要写 0
 - 已选未下单的菜存在 `stores/cart.ts`（仅本机），正在进行的这一餐存在 `stores/meal.ts`；对方已有草稿时，下单会合并进同一餐
-- 菜品图统一用 `utils/dish.ts` 的 `dishImage`：优先用上传的照片，其次是 `static/dish/` 里默认菜品的真实照片，都没有时用占位图；照片和图标的来源、许可见 `frontend/THIRD_PARTY.md`，换照片时要同步改 `PHOTO_CREDITS`
+- 菜品图统一用 `utils/dish.ts` 的 `dishImage`，没有照片时用占位图。默认照片都裁成特写并统一过曝光和色调，新增时要保持一致；来源和许可见 `frontend/THIRD_PARTY.md`，换照片时要同步改 `PHOTO_CREDITS`
 - 图标统一用 Phosphor 的单色线条图标，不用 emoji、3D 图标和拼贴插画；能用文字说清楚的地方不加图标
 - 组件样式的状态类要写成 `.status-step.current .step-line` 这种带组件根类的形式，只写 `.current` 会被外层页面的同名类影响
 - 订单状态文案和买菜 / 做饭进度统一由 `utils/order.ts` 计算；tabBar 图标是 81x81 的 PNG，改颜色时要和 `pages.json` 一起改
 - 买菜清单和做饭步骤用 `assignee_user_id` 记录负责的人（NULL 为没人认领），`assigned_by_user_id` 记录是谁分的；自己负责的和自己派出去的可以改，对方自己认领的不能改。分工不限制另一半勾选。前端统一用 `ClaimTag.vue` 和 `AssignRest.vue`
 - 微信转发统一用 `ShareButton.vue`，所在页面要写 `onShareAppMessage`，卡片内容在 `utils/share.ts`；网页版改为复制链接。邀请卡片带 `?invite=邀请码`，由 `userStore.rememberInvite` 记下，登录后仍然有效
+- 「想吃」存在 `dish_wishes`，两个人各自标记，这道菜吃过后自动清掉；首页推荐的先后顺序和搭配见 `utils/suggest.ts`，每天换一批
+- 吃饭日记存在 `order_reviews`，每餐每人一条，完成后才能写；日记配图和统计见 `utils/diary.ts`
+- 显示称呼用 `userStore.myName` / `partnerName`，没改过默认昵称时是「我」「TA」，不要直接显示 `nickname`

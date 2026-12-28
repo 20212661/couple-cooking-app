@@ -22,46 +22,47 @@ onLaunch(async (options) => {
  * 页面和组件里不要写死颜色，统一用下面的变量。
  */
 page {
-  /* 底色与文字 */
-  --bg: #f5f5f5;
-  /* 页面顶部的浅黄色，要和 pages.json 的导航栏颜色一致 */
-  --wash: #ffe686;
-  /* 首页和登录页最顶部，比 --wash 深一档 */
-  --wash-deep: #ffd83d;
+  /* 黑、白、暖灰为主，照片负责颜色 */
+  --bg: #ffffff;
   --surface: #ffffff;
-  --fill: #f6f6f6;
-  --line: #eeeeee;
-  --control: #999999;
-  --ink: #222222;
-  --ink-2: #595959;
-  --ink-3: #737373;
-  /* 明黄：按钮、进度条，上面的文字用 --on-primary */
+  --fill: #f5f4f0;
+  --line: #e9e7e1;
+  --control: #b9b7af;
+  --ink: #191917;
+  --ink-2: #55544e;
+  --ink-3: #75736b;
+  /* 明黄只做点睛：选中、当前进度、TA的心愿，上面的文字用 --on-primary */
   --primary: #ffd426;
-  --on-primary: #222222;
-  /* 橙色：当前进度、选中状态和「我」；文字用较深的 --accent，线条和色块用 --highlight */
-  --accent: #c94208;
-  --highlight: #ff7a1a;
-  --accent-soft: #fff1e0;
-  /* 蓝色：另一半；绿色：已完成 */
-  --partner: #2c6acb;
-  --partner-soft: #e7f0ff;
-  --done: #1c7f57;
-  --done-soft: #e3f6ec;
-  --danger: #c4302b;
-  --radius: 28rpx;
-  --shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+  --primary-soft: #fff4c2;
+  --on-primary: #191917;
+  --danger: #b3261e;
+  --radius: 16rpx;
 
   background-color: var(--bg);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
 }
 
+/* #ifdef H5 */
+/* 电脑上页面居中显示（宽度见 pages.json 的 maxWidth），两侧用灰色隔开 */
+@media (min-width: 451px) {
+  body {
+    background-color: #eceae4;
+  }
+
+  /* 下拉刷新条默认和窗口一样宽，会撑出横向滚动条 */
+  uni-page-refresh {
+    max-width: 450px;
+  }
+}
+/* #endif */
+
 /* 页面容器 */
 .ui-page {
   box-sizing: border-box;
-  min-height: 100vh;
-  padding: 24rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, var(--wash) 0, var(--bg) 420rpx);
+  min-height: calc(100vh - var(--window-top) - var(--window-bottom));
+  padding: 24rpx 40rpx calc(64rpx + env(safe-area-inset-bottom));
+  background-color: var(--bg);
 }
 
 /* 底部有固定操作栏的页面 */
@@ -72,37 +73,33 @@ page {
 /* 文字 */
 .ui-h1 {
   display: block;
-  font-size: 44rpx;
-  font-weight: 700;
-  line-height: 1.35;
+  font-size: 52rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 1rpx;
   color: var(--ink);
 }
 
 .ui-h2 {
   display: block;
   font-size: 32rpx;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.4;
   color: var(--ink);
 }
 
 .ui-hint {
   display: block;
-  font-size: 25rpx;
+  font-size: 24rpx;
   line-height: 1.6;
   color: var(--ink-3);
 }
 
+/* 区块之间用细线分开，不套卡片 */
 .ui-card {
   box-sizing: border-box;
-  padding: 28rpx;
-  background-color: var(--surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.ui-section {
-  margin-top: 24rpx;
+  padding: 40rpx 0;
+  border-top: 1px solid var(--line);
 }
 
 .ui-section > .ui-h2 {
@@ -115,16 +112,17 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 92rpx;
+  height: 96rpx;
   margin: 0;
   padding: 0 40rpx;
-  font-size: 30rpx;
-  font-weight: 600;
+  font-size: 29rpx;
+  font-weight: 500;
   line-height: 1;
+  letter-spacing: 1rpx;
   color: var(--ink);
   background: var(--fill);
   border: none;
-  border-radius: 46rpx;
+  border-radius: var(--radius);
 }
 
 .ui-btn::after {
@@ -132,8 +130,8 @@ page {
 }
 
 .ui-btn.primary {
-  color: var(--on-primary);
-  background: var(--primary);
+  color: var(--surface);
+  background: var(--ink);
 }
 
 .ui-btn.grow {
@@ -141,55 +139,56 @@ page {
 }
 
 .ui-btn.disabled {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 /* 盖掉原生 button 自带的禁用样式 */
 .ui-btn.ui-btn[disabled] {
   color: var(--ink);
   background: var(--fill);
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 .ui-btn.primary[disabled] {
-  color: var(--on-primary);
-  background: var(--primary);
+  color: var(--surface);
+  background: var(--ink);
 }
 
 /* 固定在底部的操作栏 */
 .ui-bar {
   position: fixed;
-  left: 0;
-  right: 0;
+  /* --window-left / right 是电脑上页面居中后两侧的留白，手机和小程序里为 0 */
+  left: var(--window-left);
+  right: var(--window-right);
   bottom: 0;
   z-index: 10;
   display: flex;
   align-items: center;
   gap: 20rpx;
-  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+  padding: 20rpx 40rpx calc(20rpx + env(safe-area-inset-bottom));
   background-color: var(--surface);
-  box-shadow: 0 -6rpx 24rpx rgba(0, 0, 0, 0.05);
+  border-top: 1px solid var(--line);
 }
 
 /* 从底部弹出的面板 */
 .ui-mask {
   position: fixed;
   top: 0;
-  left: 0;
-  right: 0;
+  left: var(--window-left);
+  right: var(--window-right);
   bottom: 0;
   z-index: 1000;
   display: flex;
   align-items: flex-end;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: rgba(25, 25, 23, 0.55);
 }
 
 .ui-sheet {
   box-sizing: border-box;
   width: 100%;
-  padding: 36rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
+  padding: 44rpx 40rpx calc(36rpx + env(safe-area-inset-bottom));
   background-color: var(--surface);
-  border-radius: 36rpx 36rpx 0 0;
+  border-radius: 28rpx 28rpx 0 0;
 }
 
 .ui-sheet-header {
@@ -208,12 +207,12 @@ page {
 /* 输入框 */
 .ui-input {
   box-sizing: border-box;
-  height: 84rpx;
+  height: 88rpx;
   padding: 0 24rpx;
   font-size: 28rpx;
   color: var(--ink);
   background-color: var(--fill);
-  border-radius: 20rpx;
+  border-radius: var(--radius);
 }
 
 /* 加载中、出错、没有内容 */

@@ -17,6 +17,16 @@ export interface OrderItem {
   dish: OrderDish
 }
 
+/** 一个人对一餐的记录 */
+export interface MealReview {
+  userId: number
+  /** 1 一般般，2 好吃，3 还想再吃 */
+  rating: number
+  content: string
+  imageUrl: string
+  createdAt: string
+}
+
 export interface ShoppingItem {
   itemId: number
   name: string
@@ -59,6 +69,7 @@ export interface OrderDetail {
   updatedAt: string
   completedAt: string | null
   items: OrderItem[]
+  reviews: MealReview[]
   shoppingItems: ShoppingItem[]
   cookingSteps: CookingStep[]
   pendingRoleSwitchRequest: PendingRoleSwitchRequest | null
@@ -95,6 +106,7 @@ export interface OrderHistoryItem {
   createdAt: string
   completedAt: string | null
   items: OrderItem[]
+  reviews: MealReview[]
 }
 
 /** GET /api/orders/history — 获取已完成的历史订单 */
@@ -157,6 +169,15 @@ export function cancelOrder(id: number) {
   return request<OrderDetail>({
     url: `/orders/${id}/cancel`,
     method: 'POST',
+  })
+}
+
+/** PUT /api/orders/:id/review — 写下或修改自己对这一餐的记录 */
+export function reviewOrder(id: number, data: { rating: number; content: string; imageUrl: string }) {
+  return request<OrderDetail>({
+    url: `/orders/${id}/review`,
+    method: 'PUT',
+    data,
   })
 }
 

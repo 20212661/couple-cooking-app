@@ -4,11 +4,11 @@
     :style="{ paddingTop: statusBarHeight + 'px' }"
   >
     <view class="header">
-      <CoupleAvatars />
-      <view class="header-text">
-        <text class="header-title">今天吃什么呀</text>
-        <text class="header-names">{{ kitchenName }}</text>
+      <view class="header-names">
+        <CoupleAvatars />
+        <text class="kitchen-name">{{ kitchenName }}</text>
       </view>
+      <text class="header-title">今天吃什么呀</text>
     </view>
 
     <!-- 正在进行的这一餐 -->
@@ -18,7 +18,7 @@
     >
       <MealCard
         :order="meal.currentOrder"
-        :current-user-id="userStore.profile?.userId ?? 0"
+        :current-user-id="currentUserId"
         @select="goOrder"
       />
     </view>
@@ -42,7 +42,7 @@
           class="add-dish"
           @tap="goAddDish"
         >
-          <text>+ 加菜</text>
+          <text>加菜</text>
         </view>
       </scroll-view>
 
@@ -50,6 +50,7 @@
       <scroll-view
         scroll-y
         scroll-with-animation
+        :show-scrollbar="false"
         class="dish-scroll"
         :scroll-into-view="scrollTarget"
         refresher-enabled
@@ -67,16 +68,37 @@
           :key="section.name"
           class="dish-section"
         >
-          <text class="section-name">{{ section.name }}</text>
-          <DishCard
-            v-for="dish in section.dishes"
-            :key="dish.dishId"
-            :dish="dish"
-            :pickable="meal.canPick"
-            @select="goDetail(dish.dishId)"
-          />
+          <template v-if="section.name === TODAY">
+            <TodayPick
+              :suggestions="suggestions"
+              :pickable="meal.canPick"
+              @select="goDetail"
+            />
+            <template v-if="meal.canPick && mealSets.length">
+              <text class="section-name sets-name">两个人刚刚好</text>
+              <MealSets
+                :sets="mealSets"
+                @pick="pickSet"
+              />
+            </template>
+          </template>
+          <template v-else>
+            <text class="section-name">{{ section.name }}</text>
+            <DishCard
+              v-for="dish in section.dishes"
+              :key="dish.dishId"
+              :dish="dish"
+              :current-user-id="currentUserId"
+              :pickable="meal.canPick"
+              @select="goDetail(dish.dishId)"
+              @wish="toggleWish(dish)"
+            />
+          </template>
         </view>
-        <view class="list-end" />
+        <view
+          class="list-end"
+          :style="{ minHeight: endSpace + 'px' }"
+        />
       </scroll-view>
     </view>
 
@@ -91,19 +113,23 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { getDishes } from '../../api/dish'
+import { getDishes, setDishWish } from '../../api/dish'
 import type { DishItem } from '../../api/dish'
 import CartBar from '../../components/CartBar.vue'
 import CoupleAvatars from '../../components/CoupleAvatars.vue'
 import DishCard from '../../components/DishCard.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import MealCard from '../../components/MealCard.vue'
+import MealSets from '../../components/MealSets.vue'
+import TodayPick from '../../components/TodayPick.vue'
 import { useCartStore } from '../../stores/cart'
 import { useMealStore } from '../../stores/meal'
 import { useUserStore } from '../../stores/user'
 import { DISH_CATEGORIES } from '../../utils/dish'
 import { statusBarHeight } from '../../utils/layout'
 import { usePolling } from '../../utils/polling'
+import { suggestDishes, suggestMealSets } from '../../utils/suggest'
+import type { MealSet } from '../../utils/suggest'
 
 const userStore = useUserStore()
 const cart = useCartStore()
@@ -114,17 +140,45 @@ const loading = ref(false)
 const refreshing = ref(false)
 const emptyText = ref('')
 
-const kitchenName = computed(() => {
-  const me = userStore.profile?.nickname ?? ''
-  return userStore.partner ? `${me} 和 ${userStore.partner.nickname} 的小厨房` : `${me} 的小厨房`
-})
-
-/** 按分类分组，没有菜的分类不显示 */
-const sections = computed(() =>
-  DISH_CATEGORIES
-    .map((name) => ({ name, dishes: dishes.value.filter((d) => d.category === name) }))
-    .filter((s) => s.dishes.length > 0)
+const currentUserId = computed(() => userStore.profile?.userId ?? 0)
+const kitchenName = computed(() =>
+  userStore.partner ? `${userStore.myName} 和 ${userStore.partnerName} 的小厨房` : `${userStore.myName}的小厨房`
 )
+
+const suggestions = computed(() => suggestDishes(dishes.value, currentUserId.value))
+const mealSets = computed(() => suggestMealSets(dishes.value))
+
+/** 第一栏是推荐，不是菜品分类 */
+const TODAY = '今日'
+
+/** 推荐 + 按分类分组，没有菜的分类不显示 */
+const sections = computed(() => [
+  ...(suggestions.value.length ? [{ name: TODAY, dishes: [] as DishItem[] }] : []),
+  ...DISH_CATEGORIES
+    .map((name) => ({ name, dishes: dishes.value.filter((d) => d.category === name) }))
+    .filter((s) => s.dishes.length > 0),
+])
+
+function pickSet(set: MealSet) {
+  for (const dish of set.dishes) {
+    if (!cart.quantityOf(dish.dishId)) cart.add(dish)
+  }
+}
+
+/** 先改界面再提交，失败时恢复 */
+async function toggleWish(dish: DishItem) {
+  const before = dish.wishedBy ?? []
+  const wished = !before.includes(currentUserId.value)
+  dish.wishedBy = wished ? [...before, currentUserId.value] : before.filter((id) => id !== currentUserId.value)
+  try {
+    const res = await setDishWish(dish.dishId, wished)
+    if (!res.success) throw new Error(res.message)
+    if (wished && userStore.partner) uni.showToast({ title: '记下了，TA会看到', icon: 'none' })
+  } catch {
+    dish.wishedBy = before
+    uni.showToast({ title: '没有保存成功，再试一次', icon: 'none' })
+  }
+}
 
 async function fetchDishes() {
   // 未登录时由 App.vue 跳转登录页，这里不必再发请求
@@ -157,12 +211,15 @@ const activeSection = ref(0)
 const scrollTarget = ref('')
 /** 每个分类在列表里的起始位置，单位 px */
 let sectionTops: number[] = []
+/** 列表末尾的留白，让最后一个分类也能滚到顶部，否则左侧选中的分类会停在前面 */
+const endSpace = ref(0)
 let scrollTop = 0
 /** 点击分类后列表会自动滚动，这段时间内不要反过来改变选中的分类 */
 let jumpingUntil = 0
 
 interface Rect {
   top: number
+  height: number
 }
 
 function measureSections() {
@@ -173,10 +230,12 @@ function measureSections() {
       const [box, rects] = result as [Rect | null, Rect[] | null]
       if (!box || !rects) return
       sectionTops = rects.map((r) => r.top - box.top + scrollTop)
+      endSpace.value = rects.length ? Math.max(0, box.height - rects[rects.length - 1].height) : 0
     })
 }
 
-watch(sections, async () => {
+// 上方的订单卡片、推荐里的搭配出现或消失时，各分类的位置也会变
+watch([sections, () => !!meal.currentOrder, () => meal.canPick], async () => {
   activeSection.value = Math.min(activeSection.value, Math.max(0, sections.value.length - 1))
   await nextTick()
   measureSections()
@@ -235,49 +294,45 @@ onShow(() => {
   height: calc(100vh - var(--window-top) - var(--window-bottom));
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, var(--wash-deep) 0, var(--wash) 200rpx, var(--bg) 460rpx);
+  background-color: var(--bg);
 }
 
 .header {
+  padding: 28rpx 40rpx 32rpx;
+}
+
+.header-names {
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 20rpx 28rpx 24rpx;
+  gap: 18rpx;
   /* #ifdef MP-WEIXIN */
   /* 让出右上角的胶囊按钮 */
-  padding-top: 8rpx;
-  padding-right: 220rpx;
+  padding-right: 200rpx;
   /* #endif */
 }
 
-.header-text {
+.kitchen-name {
   flex: 1;
   min-width: 0;
-}
-
-.header-title,
-.header-names {
-  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.header-title {
-  font-size: 38rpx;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--ink);
-}
-
-.header-names {
-  margin-top: 2rpx;
-  font-size: 23rpx;
+  font-size: 25rpx;
   color: var(--ink-2);
 }
 
+.header-title {
+  display: block;
+  margin-top: 24rpx;
+  font-size: 56rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 2rpx;
+  color: var(--ink);
+}
+
 .current-meal {
-  padding: 0 24rpx 20rpx;
+  padding: 0 40rpx 28rpx;
 }
 
 .menu {
@@ -285,49 +340,54 @@ onShow(() => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background-color: var(--surface);
-  border-radius: 36rpx 36rpx 0 0;
 }
 
 .sidebar {
   flex-shrink: 0;
-  width: 164rpx;
+  width: 148rpx;
   height: 100%;
-  background-color: var(--fill);
 }
 
-.tab-item {
-  position: relative;
-  padding: 34rpx 0;
+.tab-item,
+.add-dish {
+  box-sizing: border-box;
+  padding: 26rpx 0 26rpx 40rpx;
   font-size: 27rpx;
-  text-align: center;
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 
 .tab-item.active {
-  font-weight: 700;
+  position: relative;
+  font-weight: 600;
   color: var(--ink);
-  background-color: var(--surface);
 }
 
+/* 选中的分类前面一道短线 */
 .tab-item.active::before {
   position: absolute;
   top: 50%;
   left: 0;
-  width: 8rpx;
-  height: 36rpx;
-  margin-top: -18rpx;
+  width: 24rpx;
+  height: 4rpx;
+  margin-top: -2rpx;
   content: '';
-  background-color: var(--highlight);
-  border-radius: 0 8rpx 8rpx 0;
+  background-color: var(--primary);
 }
 
 .add-dish {
-  padding: 34rpx 0;
-  font-size: 26rpx;
-  font-weight: 600;
-  text-align: center;
-  color: var(--accent);
+  position: relative;
+  margin-top: 26rpx;
+  color: var(--ink-2);
+}
+
+.add-dish::before {
+  position: absolute;
+  top: 0;
+  left: 40rpx;
+  width: 40rpx;
+  height: 1px;
+  content: '';
+  background-color: var(--line);
 }
 
 .dish-scroll {
@@ -335,19 +395,22 @@ onShow(() => {
   flex: 1;
   width: 0;
   height: 100%;
-  padding: 0 24rpx;
+  padding: 0 40rpx 0 12rpx;
 }
 
 .dish-section {
-  padding-top: 24rpx;
+  padding-bottom: 32rpx;
 }
 
 .section-name {
   display: block;
-  margin-bottom: 4rpx;
+  padding: 8rpx 0 4rpx;
   font-size: 25rpx;
-  font-weight: 600;
   color: var(--ink-3);
+}
+
+.sets-name {
+  padding: 40rpx 0 20rpx;
 }
 
 /* 避开底部的购物车 */

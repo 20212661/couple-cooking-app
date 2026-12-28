@@ -14,7 +14,7 @@
     </view>
 
     <template v-else>
-      <view class="ui-card">
+      <view class="ui-card first">
         <text class="ui-h2">这餐谁来做</text>
         <!-- 这一餐已经有人开始选菜，分工沿用原来的 -->
         <text
@@ -200,6 +200,11 @@ onShow(() => {
   padding: 120rpx 80rpx 0;
 }
 
+.first {
+  padding-top: 24rpx;
+  border-top: none;
+}
+
 .modes {
   margin-top: 20rpx;
 }
@@ -212,9 +217,9 @@ onShow(() => {
 
 .review-thumb {
   flex-shrink: 0;
-  width: 128rpx;
-  height: 128rpx;
-  border-radius: 20rpx;
+  width: 140rpx;
+  height: 140rpx;
+  border-radius: var(--radius);
 }
 
 .review-info {
@@ -237,18 +242,16 @@ onShow(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 30rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .review-notes {
   box-sizing: border-box;
-  height: 56rpx;
-  padding: 0 18rpx;
-  margin-top: 12rpx;
-  font-size: 24rpx;
+  height: 60rpx;
+  margin-top: 14rpx;
+  font-size: 25rpx;
   color: var(--ink);
-  background-color: var(--fill);
-  border-radius: 14rpx;
+  border-bottom: 1px solid var(--line);
 }
 </style>

@@ -37,7 +37,7 @@ const assignedByMe = computed(() => props.assignedByUserId === userStore.profile
 
 const label = computed(() => {
   if (owner.value === 'mine') return assignedByMe.value ? '我来' : 'TA派给我'
-  if (owner.value === 'partner') return userStore.partner?.nickname || 'TA'
+  if (owner.value === 'partner') return userStore.partnerName
   // 只有一个人用时不需要分工
   return props.locked || !userStore.partner ? '' : '认领'
 })
@@ -66,9 +66,9 @@ function choose(options: [text: string, assignee: Assignee | null][]) {
   box-sizing: border-box;
   flex-shrink: 0;
   max-width: 180rpx;
-  padding: 0 22rpx;
-  font-size: 24rpx;
-  line-height: 52rpx;
+  padding: 0 20rpx;
+  font-size: 23rpx;
+  line-height: 48rpx;
   border: 1px solid transparent;
   border-radius: 28rpx;
 }
@@ -81,18 +81,17 @@ function choose(options: [text: string, assignee: Assignee | null][]) {
 }
 
 .claim-tag.nobody {
-  color: var(--ink-2);
-  border-color: var(--control);
+  color: var(--ink-3);
+  border-color: var(--line);
 }
 
 .claim-tag.mine {
-  color: var(--accent);
-  /* 所在行有底色时，由外层用 --tag-bg 换一个能看清的颜色 */
-  background-color: var(--tag-bg, var(--accent-soft));
+  color: var(--on-primary);
+  background-color: var(--primary);
 }
 
 .claim-tag.partner {
-  color: var(--partner);
-  background-color: var(--tag-bg, var(--partner-soft));
+  color: #ffffff;
+  background-color: #191917;
 }
 </style>
